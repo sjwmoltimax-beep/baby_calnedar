@@ -1,0 +1,2294 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESTJ 아빠가 만든 신생아 캘린더</title>
+    <style>
+        /* 기본 스타일 */
+        :root {
+            --bg-color: #f8f9fa;
+            --main-bg-color: #ffffff;
+            --text-color: #212529;
+            --border-color: #dee2e6;
+            --header-bg-color: #f1f3f5;
+            --hover-bg-color: #e9ecef;
+            --other-month-color: #adb5bd;
+            
+            /* 날짜 배경색 */
+            --current-month-bg: #fff9db;
+            --vacation-day-bg: #fce4ec;
+            --trip-day-bg: #e6f4ea;
+            --holiday-day-bg: #f3e5f5;
+            --education-day-bg: #e0f2f1;
+
+            /* 주요 색상 */
+            --color-primary: #ff8da1; /* 육아용 테마 색상 변경 (핑크) */
+            --color-danger: #dc3545;
+            --color-success: #198754;
+            --color-vacation: #c2185b;
+            --color-holiday: #7c3aed;
+            --color-trip: #00897b;
+            --color-education: #64b5f6;
+            --color-saturday: #6495ED;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        /* --- 전체 레이아웃 --- */
+        #app-container { display: flex; gap: 0; max-width: 100%; margin: 0 auto; height: calc(100vh - 40px); }
+        #scheduler { flex: 0 0 1150px; background-color: var(--main-bg-color); border: 1px solid var(--border-color); border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); overflow: hidden; display: flex; flex-direction: column; transition: flex-basis 0.2s; }
+        #resizer { width: 6px; background-color: var(--border-color); cursor: col-resize; transition: background-color 0.2s; }
+        #resizer:hover { background-color: var(--color-primary); }
+        #side-panel { flex: 1; min-width: 350px; background-color: var(--main-bg-color); border: 1px solid var(--border-color); border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; transition: background-color 0.3s, border-color 0.3s; margin-right: 20px; overflow: hidden; }
+        
+        /* 캘린더 헤더 */
+        .calendar-header { display: flex; align-items: center; justify-content: space-between; padding: 20px; background-color: var(--main-bg-color); border-bottom: 1px solid var(--border-color); flex-shrink: 0; }
+        .calendar-nav { display: flex; align-items: center; gap: 10px; }
+        .calendar-header h1 { margin: 0; font-size: 24px; font-weight: 600; }
+        .calendar-header h1 span { cursor: pointer; padding: 5px 10px; border-radius: 6px; transition: background-color 0.2s; }
+        .calendar-header h1 span:hover { background-color: var(--hover-bg-color); }
+        .nav-btn { background: var(--main-bg-color); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer; font-size: 14px; padding: 8px 12px; transition: background-color 0.2s; font-weight: 500; }
+        .nav-btn:hover { background-color: var(--hover-bg-color); }
+        .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        #undo-btn, #redo-btn { font-size: 18px; padding: 5px 10px; font-family: "Segoe UI Symbol", sans-serif; }
+
+        /* 월 탭 스타일 */
+        #month-tabs { display: flex; justify-content: space-around; padding: 10px 5px; border-bottom: 1px solid var(--border-color); background-color: var(--header-bg-color); }
+        .month-tab { flex: 1; text-align: center; padding: 8px 0; font-size: 13px; font-weight: 500; cursor: pointer; border-radius: 4px; transition: background-color 0.2s; }
+        .month-tab:hover { background-color: var(--hover-bg-color); }
+        .month-tab.active { background-color: var(--color-primary); color: white; }
+
+        /* 캘린더 그리드 */
+        .calendar-body-container { flex-grow: 1; overflow-y: auto; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); position: relative; }
+        .day-header, .day-cell { text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color); border-left: 1px solid var(--border-color); }
+        .day-header:first-child, .day-cell:nth-child(7n + 1) { border-left: none; }
+        .day-header { font-weight: 600; background-color: var(--header-bg-color); padding: 12px 8px; text-align: center; }
+        .day-header:nth-child(1) { color: var(--color-danger); }
+        .day-header:nth-child(7) { color: var(--color-primary); }
+        .day-header:nth-child(7) { color: var(--color-saturday); }
+        .day-cell { min-height: 120px; position: relative; cursor: pointer; transition: background-color 0.2s; }
+        .day-cell.current-month { background-color: var(--current-month-bg); }
+        .day-cell.holiday-day { background-color: var(--holiday-day-bg); }
+        .day-cell:hover { background-color: var(--hover-bg-color); }
+        .day-number { font-size: 14px; font-weight: 500; margin-bottom: 4px; }
+        .day-cell.other-month .day-number { color: var(--other-month-color); }
+        .day-cell.holiday-day .day-number { color: var(--color-danger); }
+        .day-cell:nth-child(7n + 1) .day-number { color: var(--color-danger); }
+        .day-cell:nth-child(7n) .day-number { color: var(--color-primary); }
+        .day-cell:nth-child(7n) .day-number { color: var(--color-saturday); }
+        .day-cell.today .day-number { background-color: var(--color-primary) !important; color: white !important; border-radius: 50%; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; }
+        .day-cell.today { border: 2px solid var(--color-primary) !important; z-index: 2; }
+        .day-cell.has-event .day-number { background-color: #e0f7fa; border-radius: 50%; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; }
+        .day-cell.has-event:not(:nth-child(7n+1)):not(:nth-child(7n)) .day-number { background-color: black; color: white; }
+        .day-cell.has-event:nth-child(7n) .day-number { background-color: #BAE1FF; color: #333; }
+        .day-cell.has-event:nth-child(7n+1) .day-number { background-color: #FFB3BA; color: #333; }
+
+        /* 일정 스타일 */
+        .events-container { position: relative; }
+        .event-wrapper { position: absolute; height: 22px; margin-top: 2px; z-index: 10; }
+        .event { font-size: 12px; padding: 3px 6px; color: white; cursor: pointer; height: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; justify-content: center; text-align: center; border-radius: 4px; }
+        .event.default { background-color: var(--color-primary); }
+        .event.important { background-color: var(--color-danger); }
+        .event.completed { background-color: var(--color-success); text-decoration: line-through; opacity: 0.7; }
+        .event.holiday { background-color: var(--color-holiday); }
+
+        /* --- 사이드 패널 탭 스타일 --- */
+        .side-tabs { display: flex; border-bottom: 1px solid var(--border-color); margin-bottom: 15px; flex-shrink: 0; }
+        .side-tab { flex: 1; padding: 12px; text-align: center; cursor: pointer; background: var(--header-bg-color); border: 1px solid var(--border-color); border-bottom: none; font-weight: 600; font-size: 14px; color: #888; border-radius: 6px 6px 0 0; margin-right: 4px; transition: all 0.2s; }
+        .side-tab:last-child { margin-right: 0; }
+        .side-tab.active { background: var(--main-bg-color); color: var(--color-primary); border-bottom: 1px solid var(--main-bg-color); margin-bottom: -1px; z-index: 1; }
+        .side-tab .tab-delete-btn { margin-left: 5px; color: #999; font-size: 12px; padding: 0 4px; border-radius: 50%; display: none; }
+        .side-tab:hover .tab-delete-btn { display: inline-block; }
+        .side-tab .tab-delete-btn:hover { background-color: #eee; color: var(--color-danger); }
+        .side-tab-add { flex: 0 0 auto; width: 40px; font-size: 20px; line-height: 1; padding: 8px 0; display: flex; align-items: center; justify-content: center; color: var(--color-primary); font-weight: bold; }
+        .side-tab-add:hover { background-color: var(--hover-bg-color); color: var(--color-primary); }
+        .tab-content { display: none; flex-grow: 1; overflow-y: auto; flex-direction: column; }
+        .tab-content.active { display: flex; }
+
+        /* --- 할 일 목록 스타일 --- */
+        .todo-input-container { display: flex; gap: 8px; margin-bottom: 15px; flex-wrap: wrap; flex-shrink: 0; }
+        .todo-input-text { flex: 2; padding: 10px; border: 1px solid var(--border-color); border-radius: 4px; min-width: 120px; background-color: var(--main-bg-color); color: var(--text-color); }
+        .todo-input-date { flex: 1; padding: 10px; border: 1px solid var(--border-color); border-radius: 4px; min-width: 110px; background-color: var(--main-bg-color); color: var(--text-color); }
+        .todo-input-count { width: 60px; padding: 10px; border: 1px solid var(--border-color); border-radius: 4px; background-color: var(--main-bg-color); color: var(--text-color); }
+        .todo-add-btn { padding: 10px 15px; background: var(--color-primary); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+        .todo-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex-grow: 1; border: 1px solid var(--border-color); border-radius: 4px; }
+        .todo-item { display: flex; align-items: center; padding: 12px; border-bottom: 1px solid var(--border-color); gap: 10px; transition: background-color 0.2s; }
+        .todo-item:last-child { border-bottom: none; }
+        .todo-item:hover { background-color: var(--hover-bg-color); }
+        .todo-item.completed .todo-text { text-decoration: line-through; color: #888; }
+        .todo-checkbox { cursor: pointer; width: 20px; height: 20px; accent-color: var(--color-primary); }
+        .todo-text { font-size: 14px; word-break: break-all; font-weight: 500; cursor: pointer; }
+        .todo-text:hover { color: var(--color-primary); }
+        .todo-date { font-size: 12px; color: #666; white-space: nowrap; background: var(--header-bg-color); padding: 2px 6px; border-radius: 4px; cursor: pointer; transition: all 0.2s; }
+        .todo-quantity { font-size: 12px; color: #666; white-space: nowrap; background: var(--header-bg-color); padding: 2px 6px; border-radius: 4px; margin-left: -5px; cursor: pointer; }
+        #todo-quantity-input { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 4px; margin-bottom: 15px; background-color: var(--main-bg-color); color: var(--text-color); box-sizing: border-box; }
+        .todo-date:hover { background-color: #ffebee; color: var(--color-danger); }
+        .todo-delete-btn { color: var(--color-danger); cursor: pointer; background: none; border: none; font-size: 18px; padding: 0 5px; line-height: 1; opacity: 0.5; transition: opacity 0.2s; }
+        .todo-delete-btn:hover { opacity: 1; }
+
+        /* --- 혜택 탭 스타일 --- */
+        #benefits-textarea { width: 100%; height: 100%; min-height: 300px; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: 4px; padding: 15px; resize: none; font-family: inherit; line-height: 1.6; background-color: var(--main-bg-color); color: var(--text-color); font-size: 14px; }
+
+        /* --- 메모장 스타일 --- */
+        #memo-container { margin-top: 20px; flex-shrink: 0; height: 200px; display: flex; flex-direction: column; border-top: 1px solid var(--border-color); padding-top: 20px; }
+        #memo-container h2 { margin-top: 0; margin-bottom: 10px; font-size: 16px; font-weight: 600; }
+        #monthly-memo-textarea { width: 100%; height: 100%; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: 4px; padding: 10px; resize: none; background-color: var(--main-bg-color); color: var(--text-color); font-family: inherit; font-size: 14px; line-height: 1.5; }
+
+        /* 모달 (팝업창) 스타일 */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.6); display: none; justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background-color: var(--main-bg-color); padding: 25px; border-radius: 8px; width: 450px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .modal-content h2 { margin-top: 0; margin-bottom: 20px; font-size: 20px; }
+        .modal-content label { display: block; margin-bottom: 8px; font-weight: 500; }
+        .modal-content input[type="text"], .modal-content input[type="date"] { width: calc(100% - 22px); padding: 10px; border: 1px solid var(--border-color); border-radius: 4px; margin-bottom: 15px; font-size: 14px; background-color: var(--main-bg-color); color: var(--text-color); }
+        .date-inputs { display: flex; gap: 10px; align-items: center; margin-bottom: 15px; }
+        .date-inputs input[type="date"] { width: 100%; }
+        .color-picker-container { display: flex; gap: 8px; margin-bottom: 15px; flex-wrap: wrap; }
+        .color-swatch { width: 24px; height: 24px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: transform 0.2s; }
+        .color-swatch:hover { transform: scale(1.1); }
+        .color-swatch.selected { border-color: #333; transform: scale(1.1); }
+        .modal-buttons { display: flex; justify-content: flex-end; gap: 10px; }
+        .modal-btn { padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: 500; }
+        .btn-save { background-color: var(--color-primary); color: white; }
+        .btn-cancel { background-color: var(--hover-bg-color); color: var(--text-color); }
+        .btn-delete { background-color: var(--color-danger); color: white; }
+
+        /* 컨텍스트 메뉴 */
+        #context-menu { position: absolute; background-color: var(--main-bg-color); border: 1px solid var(--border-color); border-radius: 6px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); padding: 8px 0; display: none; z-index: 1001; width: 120px; }
+        #context-menu button { display: block; width: 100%; padding: 10px 15px; border: none; background: none; text-align: left; cursor: pointer; color: var(--text-color); }
+        #context-menu button:hover { background-color: var(--hover-bg-color); }
+
+        /* 날짜 선택 모달 */
+        #date-selector-modal .modal-content { width: 300px; }
+        #date-selector-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        #selector-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        .selector-item { background-color: var(--hover-bg-color); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 4px; padding: 12px 0; text-align: center; cursor: pointer; }
+        .selector-item:hover { background-color: var(--color-primary); color: white; }
+        .selector-item.active { background-color: var(--color-primary); color: white; font-weight: bold; }
+
+        /* 할 일 상세 모달 스타일 */
+        #todo-details-input { width: 100%; height: 100px; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: 4px; padding: 10px; resize: none; font-family: inherit; margin-bottom: 15px; background-color: var(--main-bg-color); color: var(--text-color); }
+
+        /* 탭 관리 스타일 */
+        .tab-manager-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid var(--border-color); background-color: var(--main-bg-color); color: var(--text-color); }
+        .tab-manager-item:last-child { border-bottom: none; }
+        .tab-manager-name { font-size: 14px; font-weight: 500; }
+        .tab-manager-btn { cursor: pointer; background: none; border: none; font-size: 16px; padding: 0 5px; opacity: 0.6; }
+        .tab-manager-btn:hover { opacity: 1; }
+
+        /* 날짜 입력 래퍼 및 버튼 스타일 */
+        .date-input-wrapper { flex: 1; min-width: 110px; position: relative; display: flex; align-items: center; }
+        .date-picker-btn { position: absolute; right: 5px; background: none; border: none; cursor: pointer; font-size: 16px; padding: 0; color: var(--text-color); opacity: 0.6; }
+        .date-picker-btn:hover { opacity: 1; color: var(--color-primary); }
+
+        /* 모바일 반응형 스타일 */
+        @media screen and (max-width: 768px) {
+            body { padding: 10px; height: auto; }
+            #app-container { flex-direction: column; height: auto; gap: 10px; }
+            #app-container { flex-direction: column; height: auto; gap: 0; }
+            #scheduler { flex: none; width: 100%; height: auto; overflow: visible; margin-bottom: 0; }
+            .calendar-body-container { overflow-y: visible; }
+            #resizer { display: none; }
+            #side-panel { flex: none; width: 100%; margin-right: 0; height: auto; min-width: 0; overflow: visible; }
+            #side-panel { flex: none; width: 100%; margin-right: 0; height: auto; min-width: 0; overflow: visible; padding: 10px; }
+            .day-cell { min-height: 60px; }
+            .calendar-header { flex-direction: column; gap: 10px; }
+            .calendar-header { flex-direction: column; gap: 10px; padding: 10px; }
+            .calendar-nav { justify-content: center; width: 100%; flex-wrap: wrap; }
+            .day-header { font-size: 12px; padding: 5px; }
+            .day-number { font-size: 12px; }
+            .event { font-size: 10px; padding: 1px 4px; }
+            
+            /* 모달 반응형 */
+            .modal-content { width: 90% !important; max-width: 90% !important; padding: 15px; }
+            #essential-modal .modal-content > div { flex-direction: column !important; }
+            #benefits-modal .modal-content { height: 80vh !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <div id="scheduler">
+        <div class="calendar-header">
+            <div class="calendar-nav">
+                <button id="prev-month-btn" class="nav-btn">&lt;</button>
+                <button id="next-month-btn" class="nav-btn">&gt;</button>
+                <button id="today-btn" class="nav-btn">오늘</button>
+                <button id="mobile-btn" class="nav-btn">모바일</button>
+                <button id="undo-btn" class="nav-btn" title="실행취소">&#x21A9;</button>
+                <button id="redo-btn" class="nav-btn" title="되돌리기">&#x21AA;</button>
+            </div>
+            <h1><span id="current-year"></span> <span id="current-month"></span></h1>
+            <div class="calendar-nav">
+                <button id="help-btn" class="nav-btn" title="사용법" style="border-radius: 50%; width: 30px; height: 30px; padding: 0; display: flex; align-items: center; justify-content: center; margin-right: 5px; font-weight: bold;">?</button>
+                <button id="benefits-btn" class="nav-btn">출산 혜택</button>
+                <button id="essential-btn" class="nav-btn">필수 목록</button>
+                <button id="tab-manager-btn" class="nav-btn" title="탭 관리" style="font-size: 24px; padding: 4px 8px;">&#9881;</button>
+            </div>
+        </div>
+        <div id="month-tabs"></div>
+        <div class="calendar-body-container">
+            <div class="calendar-grid" id="day-headers">
+                <div class="day-header">일</div><div class="day-header">월</div><div class="day-header">화</div><div class="day-header">수</div><div class="day-header">목</div><div class="day-header">금</div><div class="day-header">토</div>
+            </div>
+            <div class="calendar-grid" id="calendar-body"></div>
+        </div>
+    </div>
+
+    <div id="resizer"></div>
+
+    <div id="side-panel">
+        <div class="side-tabs">
+            <div class="side-tab active" data-tab="todo-tab">출산 후 해야 할 일</div>
+            <div class="side-tab" data-tab="husband-tab">남편이 해야 할 일</div>
+            <div class="side-tab" data-tab="bag-tab">출산가방 싸기</div>
+        </div>
+
+        <div id="todo-tab" class="tab-content active">
+            <div class="todo-input-container">
+                <input type="text" id="new-todo-text" class="todo-input-text" placeholder="할 일 입력">
+                <div class="date-input-wrapper">
+                    <input type="text" id="new-todo-date" class="todo-input-date" placeholder="YYYYMMDD" maxlength="10" style="width: 100%; padding-right: 30px;">
+                    <button id="todo-date-btn" class="date-picker-btn" tabindex="-1">📅</button>
+                </div>
+                <button id="add-todo-btn" class="todo-add-btn">추가</button>
+            </div>
+            <ul id="todo-list" class="todo-list">
+                <!-- 할 일 목록이 여기에 추가됨 -->
+            </ul>
+        </div>
+
+        <div id="husband-tab" class="tab-content">
+            <div class="todo-input-container">
+                <input type="text" id="new-husband-text" class="todo-input-text" placeholder="할 일 입력">
+                <div class="date-input-wrapper">
+                    <input type="text" id="new-husband-date" class="todo-input-date" placeholder="YYYYMMDD" maxlength="10" style="width: 100%; padding-right: 30px;">
+                    <button id="husband-date-btn" class="date-picker-btn" tabindex="-1">📅</button>
+                </div>
+                <button id="add-husband-btn" class="todo-add-btn">추가</button>
+            </div>
+            <ul id="husband-list" class="todo-list"></ul>
+        </div>
+
+        <div id="bag-tab" class="tab-content">
+            <div class="todo-input-container">
+                <input type="text" id="new-bag-text" class="todo-input-text" placeholder="물품 입력">
+                <input type="number" id="new-bag-count" class="todo-input-count" placeholder="수량" min="1" value="1">
+                <div class="date-input-wrapper">
+                    <input type="text" id="new-bag-date" class="todo-input-date" placeholder="YYYYMMDD" maxlength="10" style="width: 100%; padding-right: 30px;">
+                    <button id="bag-date-btn" class="date-picker-btn" tabindex="-1">📅</button>
+                </div>
+                <button id="add-bag-btn" class="todo-add-btn">추가</button>
+            </div>
+            <ul id="bag-list" class="todo-list"></ul>
+        </div>
+
+        <div id="memo-container">
+            <h2>메모장</h2>
+            <textarea id="monthly-memo-textarea" placeholder="자유롭게 내용을 입력하세요."></textarea>
+        </div>
+    </div>
+</div>
+
+    <input type="file" id="import-file-input" accept=".json, .txt" style="display: none;">
+
+    <div id="event-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2 id="modal-title">일정 추가</h2>
+            <input type="hidden" id="event-id">
+            <label for="event-title">일정 내용</label>
+            <input type="text" id="event-title" placeholder="내용을 입력하세요">
+            <div class="date-inputs">
+                <div><label for="event-start-date">시작일</label><input type="date" id="event-start-date"></div>
+                <div><label for="event-end-date">종료일</label><input type="date" id="event-end-date"></div>
+            </div>
+            <label>배경 색상</label>
+            <div id="color-picker-container" class="color-picker-container">
+            </div>
+            <div class="modal-buttons">
+                <button id="delete-event-btn" class="modal-btn btn-delete" style="display: none;">삭제</button>
+                <div style="flex-grow: 1;"></div>
+                <button id="cancel-btn" class="modal-btn btn-cancel">취소</button>
+                <button id="save-event-btn" class="modal-btn btn-save">저장</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="todo-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>할 일 상세</h2>
+            <input type="hidden" id="todo-id-input">
+            <label>내용</label>
+            <input type="text" id="todo-title-input">
+            <label>날짜</label>
+            <input type="date" id="todo-date-input">
+            <div id="todo-quantity-container" style="display: none;">
+                <label>수량</label>
+                <input type="number" id="todo-quantity-input" min="1" placeholder="수량">
+            </div>
+            <label>세부사항</label>
+            <textarea id="todo-details-input" placeholder="세부사항을 입력하세요"></textarea>
+            <div class="modal-buttons">
+                <button id="close-todo-modal-btn" class="modal-btn btn-cancel">취소</button>
+                <button id="save-todo-detail-btn" class="modal-btn btn-save">저장</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="benefits-modal" class="modal-overlay">
+        <div class="modal-content" style="width: 600px; height: 600px; display: flex; flex-direction: column; max-height: 80vh;">
+            <h2 id="benefits-modal-title">2026년 출산 혜택</h2>
+            <input type="text" id="benefits-modal-title-input" style="display: none; font-size: 20px; font-weight: bold; border: 1px solid var(--border-color); padding: 5px; margin-bottom: 20px; box-sizing: border-box; width: 100%;">
+            <textarea id="benefits-modal-textarea" readonly style="flex-grow: 1; resize: none; margin-bottom: 15px; padding: 10px; border: 1px solid var(--border-color); border-radius: 4px; font-family: inherit; line-height: 1.6; background-color: var(--main-bg-color); color: var(--text-color); font-size: 14px;"></textarea>
+            <div class="modal-buttons">
+                <button id="edit-benefits-btn" class="modal-btn btn-cancel">수정</button>
+                <button id="close-benefits-btn" class="modal-btn btn-cancel">닫기</button>
+                <button id="save-benefits-btn" class="modal-btn btn-save" style="display: none;">저장</button>
+                <button id="cancel-benefits-edit-btn" class="modal-btn btn-cancel" style="display: none;">취소</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="essential-modal" class="modal-overlay">
+        <div class="modal-content" style="width: 800px; max-height: 80vh; overflow-y: auto;">
+            <h2>필수 목록</h2>
+            <div style="display: flex; gap: 20px;">
+                <div style="flex: 1;">
+                    <h3 style="margin-top: 0; color: var(--color-primary);">출산 후 해야 할 일</h3>
+                    <div class="todo-input-container">
+                        <input type="text" id="new-essential-todo" class="todo-input-text" placeholder="항목 추가">
+                        <button id="add-essential-todo-btn" class="todo-add-btn">추가</button>
+                    </div>
+                    <ul id="essential-todo-list" class="todo-list" style="border: 1px solid var(--border-color); border-radius: 4px; padding: 5px; max-height: 400px; overflow-y: auto;"></ul>
+                </div>
+                <div style="flex: 1;">
+                    <h3 style="margin-top: 0; color: var(--color-primary);">남편이 해야 할 일</h3>
+                    <div class="todo-input-container">
+                        <input type="text" id="new-essential-husband" class="todo-input-text" placeholder="항목 추가">
+                        <button id="add-essential-husband-btn" class="todo-add-btn">추가</button>
+                    </div>
+                    <ul id="essential-husband-list" class="todo-list" style="border: 1px solid var(--border-color); border-radius: 4px; padding: 5px; max-height: 400px; overflow-y: auto;"></ul>
+                </div>
+            </div>
+            <div class="modal-buttons" style="margin-top: 20px;">
+                <button id="close-essential-btn" class="modal-btn btn-save">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="help-modal" class="modal-overlay">
+        <div class="modal-content" style="width: 500px; max-height: 80vh; overflow-y: auto;">
+            <h2>ESTJ 아빠가 만든 신생아 캘린더 사용 가이드</h2>
+            <div style="line-height: 1.8; font-size: 14px; color: var(--text-color);">
+                <div style="background-color: var(--hover-bg-color); padding: 15px; border-radius: 8px; margin-bottom: 20px; text-align: center;">
+                    <p style="margin: 0 0 10px 0; color: #555; font-style: italic;">'출생신고는 어떻게 하는 거지?'<br>'조리원에 뭘 챙겨가야 할까?'</p>
+                    <p style="margin: 0; color: var(--color-primary); font-weight: bold; font-size: 16px; line-height: 1.5;">초보 엄마, 아빠의 모든 걱정을 정리한<br>파워 J 아빠가 만든<br>신생아 캘린더입니다.</p>
+                </div>
+
+                <p><strong>🔘 주요 버튼 기능</strong><br>
+                - <strong>출산 혜택:</strong> 2026년 최신 출산 혜택 정보를 확인하고 메모할 수 있습니다.<br>
+                - <strong>필수 목록:</strong> 출산 후 할 일, 남편이 할 일 등 추천 리스트를 제공합니다.<br>
+                - <strong>탭 관리 (⚙️):</strong> 나만의 새로운 할 일 목록 탭을 추가하거나 관리할 수 있습니다.<br>
+                - <strong>캘린더 초기화:</strong> 탭 관리 메뉴(⚙️) 안에서 캘린더를 초기 상태로 되돌릴 수 있습니다.</p>
+
+                <p><strong>📅 캘린더 기능</strong><br>
+                - <strong>일정 등록:</strong> 날짜를 클릭하여 일정을 등록하세요.<br>
+                - <strong>수정/삭제:</strong> 등록된 일정을 클릭하면 수정하거나 삭제할 수 있습니다.<br>
+                - <strong>빠른 이동:</strong> 연도/월 제목을 클릭하면 원하는 날짜로 빠르게 이동합니다.<br>
+                - <strong>실행 취소(↩):</strong> 실수로 삭제하거나 변경한 내용을 되돌릴 수 있습니다.</p>
+
+                <p><strong>📝 할 일 목록 (우측 패널)</strong><br>
+                - '출산 후', '남편', '출산가방' 등 카테고리별로 할 일을 체계적으로 관리하세요.<br>
+                - 항목을 클릭하면 상세 메모나 수량을 입력할 수 있습니다.<br>
+                - <strong>Tip:</strong> '출생신고' 등 기본 일정을 클릭하면 <strong>신청 방법과 준비물</strong>을 확인할 수 있습니다.</p>
+            </div>
+            <div class="modal-buttons" style="margin-top: 20px;">
+                <button id="close-help-btn" class="modal-btn btn-save">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-manager-modal" class="modal-overlay">
+        <div class="modal-content" style="width: 400px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0;">탭 관리</h2>
+                <button id="reset-btn" class="modal-btn btn-delete" style="padding: 5px 10px; font-size: 12px;">캘린더 초기화</button>
+            </div>
+            <div id="tab-manager-list" style="max-height: 300px; overflow-y: auto; margin-bottom: 15px; border: 1px solid var(--border-color); border-radius: 4px;">
+                <!-- 탭 목록이 여기에 표시됩니다 -->
+            </div>
+            <div class="modal-buttons">
+                <button id="open-new-tab-modal-btn" class="modal-btn btn-save" style="margin-right: auto;">+ 새 탭 추가</button>
+                <button id="close-tab-manager-btn" class="modal-btn btn-cancel">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="new-tab-modal" class="modal-overlay">
+        <div class="modal-content" style="width: 350px;">
+            <h2>새 탭 추가</h2>
+            <label>탭 이름</label>
+            <input type="text" id="new-tab-name" placeholder="예: 장보기 목록">
+            <div class="checkbox-container" style="margin-top: 15px;">
+                <input type="checkbox" id="new-tab-quantity">
+                <label for="new-tab-quantity" style="display:inline; margin:0;">수량(갯수) 옵션 사용</label>
+            </div>
+            <div class="modal-buttons" style="margin-top: 20px;">
+                <button id="close-new-tab-btn" class="modal-btn btn-cancel">취소</button>
+                <button id="save-new-tab-btn" class="modal-btn btn-save">추가</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="context-menu">
+        <button id="complete-event-btn">완료</button>
+        <button id="edit-event-btn">수정</button>
+        <button id="delete-context-btn">삭제</button>
+    </div>
+
+    <div id="date-selector-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div id="date-selector-header">
+                <button id="selector-prev-btn" class="nav-btn">&lt;</button>
+                <h2 id="selector-title"></h2>
+                <button id="selector-next-btn" class="nav-btn">&gt;</button>
+            </div>
+            <div id="selector-grid"></div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // --- DOM 요소 ---
+            const body = document.body;
+            const scheduler = document.getElementById('scheduler');
+            const resizer = document.getElementById('resizer');
+            const calendarBody = document.getElementById('calendar-body');
+            const currentYearEl = document.getElementById('current-year');
+            const currentMonthEl = document.getElementById('current-month');
+            const prevMonthBtn = document.getElementById('prev-month-btn');
+            const nextMonthBtn = document.getElementById('next-month-btn');
+            const todayBtn = document.getElementById('today-btn');
+            const undoBtn = document.getElementById('undo-btn');
+            const redoBtn = document.getElementById('redo-btn');
+            const mobileBtn = document.getElementById('mobile-btn');
+            const exportBtn = document.getElementById('export-btn');
+            const importBtn = document.getElementById('import-btn');
+            const importFileInput = document.getElementById('import-file-input');
+            const monthTabsContainer = document.getElementById('month-tabs');
+            const monthlyMemoTextarea = document.getElementById('monthly-memo-textarea');
+            const resetBtn = document.getElementById('reset-btn');
+            
+            // 혜택 모달
+            const benefitsBtn = document.getElementById('benefits-btn');
+            const benefitsModal = document.getElementById('benefits-modal');
+            const benefitsModalTitle = document.getElementById('benefits-modal-title');
+            const benefitsModalTitleInput = document.getElementById('benefits-modal-title-input');
+            const benefitsModalTextarea = document.getElementById('benefits-modal-textarea');
+            const closeBenefitsBtn = document.getElementById('close-benefits-btn');
+            const editBenefitsBtn = document.getElementById('edit-benefits-btn');
+            const saveBenefitsBtn = document.getElementById('save-benefits-btn');
+            const cancelBenefitsEditBtn = document.getElementById('cancel-benefits-edit-btn');
+
+            // 도움말 모달
+            const helpBtn = document.getElementById('help-btn');
+            const helpModal = document.getElementById('help-modal');
+            const closeHelpBtn = document.getElementById('close-help-btn');
+
+            // 필수 모달
+            const essentialBtn = document.getElementById('essential-btn');
+            const essentialModal = document.getElementById('essential-modal');
+            const closeEssentialBtn = document.getElementById('close-essential-btn');
+            const newEssentialTodoInput = document.getElementById('new-essential-todo');
+            const addEssentialTodoBtn = document.getElementById('add-essential-todo-btn');
+            const newEssentialHusbandInput = document.getElementById('new-essential-husband');
+            const addEssentialHusbandBtn = document.getElementById('add-essential-husband-btn');
+
+            // 탭 관리 모달
+            const tabManagerBtn = document.getElementById('tab-manager-btn');
+            const tabManagerModal = document.getElementById('tab-manager-modal');
+            const tabManagerList = document.getElementById('tab-manager-list');
+            const openNewTabModalBtn = document.getElementById('open-new-tab-modal-btn');
+            const closeTabManagerBtn = document.getElementById('close-tab-manager-btn');
+
+            // 탭 관련 요소
+            const sideTabsContainer = document.querySelector('.side-tabs');
+            const sidePanel = document.getElementById('side-panel');
+            const todoListEl = document.getElementById('todo-list');
+            const newTodoText = document.getElementById('new-todo-text');
+            const newTodoDate = document.getElementById('new-todo-date');
+            const addTodoBtn = document.getElementById('add-todo-btn');
+            const todoDateBtn = document.getElementById('todo-date-btn');
+            
+            const husbandListEl = document.getElementById('husband-list');
+            const newHusbandText = document.getElementById('new-husband-text');
+            const newHusbandDate = document.getElementById('new-husband-date');
+            const addHusbandBtn = document.getElementById('add-husband-btn');
+            const husbandDateBtn = document.getElementById('husband-date-btn');
+
+            const bagListEl = document.getElementById('bag-list');
+            const newBagText = document.getElementById('new-bag-text');
+            const newBagCount = document.getElementById('new-bag-count');
+            const newBagDate = document.getElementById('new-bag-date');
+            const addBagBtn = document.getElementById('add-bag-btn');
+            const bagDateBtn = document.getElementById('bag-date-btn');
+
+            // 새 탭 모달 관련 요소
+            const addTabBtn = document.createElement('div'); // JS에서 생성하여 추가
+            const newTabModal = document.getElementById('new-tab-modal');
+            const newTabNameInput = document.getElementById('new-tab-name');
+            const newTabQuantityInput = document.getElementById('new-tab-quantity');
+            const saveNewTabBtn = document.getElementById('save-new-tab-btn');
+            const closeNewTabBtn = document.getElementById('close-new-tab-btn');
+
+            // 할 일 모달 관련 요소
+            const todoModal = document.getElementById('todo-modal');
+            const todoIdInput = document.getElementById('todo-id-input');
+            const todoTitleInput = document.getElementById('todo-title-input');
+            const todoDateInput = document.getElementById('todo-date-input');
+            const todoQuantityInput = document.getElementById('todo-quantity-input');
+            const todoQuantityContainer = document.getElementById('todo-quantity-container');
+            const todoDetailsInput = document.getElementById('todo-details-input');
+            const saveTodoDetailBtn = document.getElementById('save-todo-detail-btn');
+            const closeTodoModalBtn = document.getElementById('close-todo-modal-btn');
+
+            // 모달 관련 요소
+            const eventModal = document.getElementById('event-modal');
+            const modalTitle = document.getElementById('modal-title');
+            const eventIdInput = document.getElementById('event-id');
+            const eventTitleInput = document.getElementById('event-title');
+            const eventStartDateInput = document.getElementById('event-start-date');
+            const eventEndDateInput = document.getElementById('event-end-date');
+            const saveEventBtn = document.getElementById('save-event-btn');
+            const colorPickerContainer = document.getElementById('color-picker-container');
+            const cancelBtn = document.getElementById('cancel-btn');
+            const deleteEventBtn = document.getElementById('delete-event-btn');
+
+            const contextMenu = document.getElementById('context-menu');
+            const completeEventBtn = document.getElementById('complete-event-btn');
+            const editEventBtn = document.getElementById('edit-event-btn');
+            const deleteContextBtn = document.getElementById('delete-context-btn');
+            
+            const dateSelectorModal = document.getElementById('date-selector-modal');
+            const selectorTitle = document.getElementById('selector-title');
+            const selectorGrid = document.getElementById('selector-grid');
+            const selectorPrevBtn = document.getElementById('selector-prev-btn');
+            const selectorNextBtn = document.getElementById('selector-next-btn');
+
+            // --- 상태 관리 ---
+            let currentDate = new Date();
+            const MAX_VISIBLE_LEVELS = 5;
+            let events = [];
+            let undoStack = [];
+            let redoStack = [];
+            const MAX_UNDO_STACK_SIZE = 20;
+            let essentialData = { todo: [], husband: [] }; // 필수 목록 데이터 분리
+            let customTabs = []; // { id: 'tab-id', name: 'Tab Name', hasQuantity: true/false, color: '#...' }
+            let memos = {}; 
+            let benefitsTitle = '2026년 출산 혜택';
+            let benefitsInfo = `[2026년 예상 출산 혜택 정리]
+
+1. 부모급여 (현금 지원)
+   - 만 0세: 월 100만 원
+   - 만 1세: 월 50만 원
+
+2. 첫만남이용권 (바우처)
+   - 첫째아: 200만 원
+   - 둘째아 이상: 300만 원
+
+3. 육아휴직 제도 개선
+   - 급여 상한 인상: 월 최대 250만 원 (1~3개월 250만, 4~6개월 200만, 7개월~ 160만)
+   - 기간 연장: 부모 모두 사용 시 각각 최대 1년 6개월
+   - 배우자 출산휴가: 20일로 확대 추진
+
+4. 신생아 특례 대출 (주거)
+   - 소득 요건 완화: 부부 합산 2.5억 원 이하 (2025년 이후 출산 가구)
+   - 저금리 주택 구입 및 전세 자금 대출
+
+5. 기타
+   - 아동수당: 만 8세 미만 월 10만 원
+   - 육아기 근로시간 단축: 대상 연령(만 12세), 기간(36개월) 확대
+
+※ 위 내용은 정부 정책 발표에 기초하며, 시행 시점에 따라 변경될 수 있습니다.`; // 혜택 정보 저장
+            let currentEditingEventId = null;
+            let selectorDate = new Date();
+
+            // 필수 목록 기본 데이터 (웹 검색 기반 정리)
+            const defaultEssentialData = {
+                todo: [
+                    { text: "BCG 예방접종 (생후 4주 이내)", completed: false, isDefault: true },
+                    { text: "B형 간염 2차 접종 (생후 1개월)", completed: false, isDefault: true },
+                    { text: "산후 검진 받기 (출산 6주 후)", completed: false, isDefault: true },
+                    { text: "어린이집 입소 대기 신청 (아이사랑)", completed: false, isDefault: true },
+                    { text: "정부지원 산후도우미 신청", completed: false, isDefault: true },
+                    { text: "아기 이름 짓기", completed: false, isDefault: true },
+                    { text: "신생아 딤플/설소대/황달 확인", completed: false, isDefault: true },
+                    { text: "산모 영양제 챙기기 (철분, 칼슘)", completed: false, isDefault: true },
+                    { text: "매일 좌욕 및 회음부 관리", completed: false, isDefault: true },
+                    { text: "손목/관절 보호 (보호대 착용)", completed: false, isDefault: true }
+                ],
+                husband: [
+                    { text: "출생신고 (30일 이내)", completed: false, isDefault: true },
+                    { text: "첫만남이용권 신청", completed: false, isDefault: true },
+                    { text: "부모급여 신청", completed: false, isDefault: true },
+                    { text: "아동수당 신청", completed: false, isDefault: true },
+                    { text: "전기세 감면 신청 (한전 123)", completed: false, isDefault: true },
+                    { text: "가스비 감면 신청", completed: false, isDefault: true },
+                    { text: "건강보험 피부양자 등록", completed: false, isDefault: true },
+                    { text: "자동차 보험 자녀 할인 특약", completed: false, isDefault: true },
+                    { text: "회사 출산 휴가 신청", completed: false, isDefault: true },
+                    { text: "보건소 유축기 대여/반납", completed: false, isDefault: true }
+                ]
+            };
+
+            // 파스텔 톤 색상 목록 (10가지)
+            const pastelColors = [
+                '#FFB3BA', // Red/Pink
+                '#FFDFBA', // Orange
+                '#FFFFBA', // Yellow
+                '#BAFFC9', // Green
+                '#BAE1FF', // Blue
+                '#E6B3FF', // Purple
+                '#FFB3E6', // Magenta
+                '#B3FFF0', // Teal
+                '#E2F0CB', // Lime
+                '#F0E68C'  // Khaki
+            ];
+
+            // --- 공휴일 계산 함수 ---
+            function getHolidays(year) {
+                const holidays = {};
+                
+                // 1. 양력 고정 공휴일
+                const solarFixed = {
+                    '01-01': '신정', '03-01': '삼일절', '05-05': '어린이날',
+                    '06-06': '현충일', '08-15': '광복절', '10-03': '개천절',
+                    '10-09': '한글날', '12-25': '크리스마스'
+                };
+                for (let date in solarFixed) holidays[`${year}-${date}`] = solarFixed[date];
+
+                // 2. 음력 공휴일 (2024~2030 데이터)
+                const lunarData = {
+                    2024: { seollal: ['02-09', '02-10', '02-11'], buddha: '05-15', chuseok: ['09-16', '09-17', '09-18'] },
+                    2025: { seollal: ['01-28', '01-29', '01-30'], buddha: '05-05', chuseok: ['10-05', '10-06', '10-07'] },
+                    2026: { seollal: ['02-17', '02-18', '02-19'], buddha: '05-24', chuseok: ['09-24', '09-25', '09-26'] },
+                    2027: { seollal: ['02-06', '02-07', '02-08'], buddha: '05-13', chuseok: ['09-14', '09-15', '09-16'] },
+                    2028: { seollal: ['01-26', '01-27', '01-28'], buddha: '05-02', chuseok: ['10-02', '10-03', '10-04'] },
+                    2029: { seollal: ['02-13', '02-14', '02-15'], buddha: '05-20', chuseok: ['09-21', '09-22', '09-23'] },
+                    2030: { seollal: ['02-02', '02-03', '02-04'], buddha: '05-09', chuseok: ['09-11', '09-12', '09-13'] }
+                };
+
+                if (lunarData[year]) {
+                    const data = lunarData[year];
+                    data.seollal.forEach(d => holidays[`${year}-${d}`] = '설날');
+                    holidays[`${year}-${data.buddha}`] = '부처님오신날';
+                    data.chuseok.forEach(d => holidays[`${year}-${d}`] = '추석');
+                }
+
+                // 3. 대체공휴일 계산
+                const sortedDates = Object.keys(holidays).sort();
+                const tempHolidays = { ...holidays };
+                const toDate = (str) => new Date(parseInt(str.split('-')[0]), parseInt(str.split('-')[1])-1, parseInt(str.split('-')[2]));
+                const toStr = (date) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+
+                for (let dateStr of sortedDates) {
+                    const name = holidays[dateStr];
+                    const dateObj = toDate(dateStr);
+                    const day = dateObj.getDay(); // 0:일, 6:토
+                    let isSubstituteNeeded = false;
+
+                    if (['설날', '추석'].includes(name)) { if (day === 0) isSubstituteNeeded = true; }
+                    else if (['어린이날', '삼일절', '광복절', '개천절', '한글날', '크리스마스', '부처님오신날'].includes(name)) { if (day === 0 || day === 6) isSubstituteNeeded = true; }
+
+                    if (isSubstituteNeeded) {
+                        let nextDate = new Date(dateObj);
+                        nextDate.setDate(nextDate.getDate() + 1);
+                        while (true) {
+                            const nextDateStr = toStr(nextDate);
+                            if (tempHolidays[nextDateStr]) nextDate.setDate(nextDate.getDate() + 1);
+                            else { tempHolidays[nextDateStr] = '대체공휴일'; break; }
+                        }
+                    }
+                }
+                return tempHolidays;
+            }
+
+            // --- 실행취소 기능 ---
+            function updateUndoButtonState() {
+                if (undoBtn) {
+                    undoBtn.disabled = undoStack.length === 0;
+                }
+                if (redoBtn) {
+                    redoBtn.disabled = redoStack.length === 0;
+                }
+            }
+
+            function saveStateForUndo() {
+                const currentState = {
+                    events: JSON.parse(JSON.stringify(events)),
+                    memos: JSON.parse(JSON.stringify(memos)),
+                    benefitsInfo: benefitsInfo,
+                    benefitsTitle: benefitsTitle,
+                    customTabs: JSON.parse(JSON.stringify(customTabs)),
+                    essentialData: JSON.parse(JSON.stringify(essentialData))
+                };
+                undoStack.push(currentState);
+                if (undoStack.length > MAX_UNDO_STACK_SIZE) {
+                    undoStack.shift();
+                }
+                redoStack = []; // 새로운 동작이 발생하면 redo 스택 초기화
+                updateUndoButtonState();
+            }
+
+            function undoLastAction() {
+                if (undoStack.length === 0) return;
+
+                // 현재 상태를 redo 스택에 저장
+                const currentState = {
+                    events: JSON.parse(JSON.stringify(events)),
+                    memos: JSON.parse(JSON.stringify(memos)),
+                    benefitsInfo: benefitsInfo,
+                    benefitsTitle: benefitsTitle,
+                    customTabs: JSON.parse(JSON.stringify(customTabs)),
+                    essentialData: JSON.parse(JSON.stringify(essentialData))
+                };
+                redoStack.push(currentState);
+
+                const prevState = undoStack.pop();
+                ({ events, memos, benefitsInfo, benefitsTitle, customTabs, essentialData } = prevState);
+
+                saveDataToLocalStorage(); // 복원된 상태 저장
+                renderCalendar();
+                renderCustomTabs();
+                if (document.getElementById('essential-modal').style.display === 'flex') {
+                    renderEssentialList(document.getElementById('essential-todo-list'), 'todo');
+                    renderEssentialList(document.getElementById('essential-husband-list'), 'husband');
+                }
+                updateUndoButtonState();
+            }
+
+            function redoLastAction() {
+                if (redoStack.length === 0) return;
+
+                // 현재 상태를 undo 스택에 저장
+                const currentState = {
+                    events: JSON.parse(JSON.stringify(events)),
+                    memos: JSON.parse(JSON.stringify(memos)),
+                    benefitsInfo: benefitsInfo,
+                    benefitsTitle: benefitsTitle,
+                    customTabs: JSON.parse(JSON.stringify(customTabs)),
+                    essentialData: JSON.parse(JSON.stringify(essentialData))
+                };
+                undoStack.push(currentState);
+
+                const nextState = redoStack.pop();
+                ({ events, memos, benefitsInfo, benefitsTitle, customTabs, essentialData } = nextState);
+
+                saveDataToLocalStorage();
+                renderCalendar();
+                renderCustomTabs();
+                if (document.getElementById('essential-modal').style.display === 'flex') {
+                    renderEssentialList(document.getElementById('essential-todo-list'), 'todo');
+                    renderEssentialList(document.getElementById('essential-husband-list'), 'husband');
+                }
+                updateUndoButtonState();
+            }
+
+            // --- 날짜 포맷 함수 ---
+            function formatDate(date) {
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const day = String(date.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            }
+
+            function parseDate(dateStr) {
+                if (!dateStr) return new Date(NaN);
+                const parts = dateStr.split('-').map(s => parseInt(s, 10));
+                return new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+            }
+
+            // --- 캘린더 렌더링 ---
+            function renderCalendar() {
+                calendarBody.innerHTML = '';
+                const year = currentDate.getFullYear();
+                const month = currentDate.getMonth();
+
+                currentYearEl.textContent = `${year}년`;
+                currentMonthEl.textContent = `${month + 1}월`;
+
+                const firstDayOfMonth = new Date(year, month, 1);
+                const lastDayOfMonth = new Date(year, month + 1, 0);
+                
+                const startDay = new Date(firstDayOfMonth);
+                startDay.setDate(startDay.getDate() - firstDayOfMonth.getDay());
+                const endDay = new Date(lastDayOfMonth);
+                endDay.setDate(endDay.getDate() + (6 - lastDayOfMonth.getDay()));
+
+                let currentDay = new Date(startDay);
+                while(currentDay <= endDay) {
+                    const isOtherMonth = currentDay.getMonth() !== month;
+                    calendarBody.appendChild(createDayCell(currentDay.getDate(), formatDate(currentDay), isOtherMonth));
+                    currentDay.setDate(currentDay.getDate() + 1);
+                }
+                
+                // 공휴일 자동 추가
+                const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+                const yearHolidays = getHolidays(year);
+                Object.keys(yearHolidays).forEach(dateStr => {
+                    if (dateStr.startsWith(monthKey)) {
+                        const holidayName = yearHolidays[dateStr];
+                        if (!events.find(e => e.startDate === dateStr && e.title === holidayName)) {
+                            events.push({
+                                id: 'holiday-' + dateStr,
+                                title: holidayName,
+                                startDate: dateStr,
+                                endDate: dateStr,
+                                important: true,
+                                completed: false,
+                                isHoliday: true
+                            });
+                        }
+                    }
+                });
+                
+                updateActiveMonthTab();
+                renderEvents();
+                renderMemo();
+                renderAllLists(); // 모든 목록 렌더링
+            }
+
+            function createDayCell(day, dateStr, isOtherMonth) {
+                const cell = document.createElement('div');
+                cell.className = 'day-cell';
+                if (isOtherMonth) cell.classList.add('other-month');
+                else cell.classList.add('current-month');
+                
+                const dayNumber = document.createElement('div');
+                dayNumber.className = 'day-number';
+                dayNumber.textContent = day;
+                cell.appendChild(dayNumber);
+
+                if (dateStr === formatDate(new Date())) cell.classList.add('today');
+
+                cell.dataset.date = dateStr;
+                cell.appendChild(document.createElement('div')).classList.add('events-container');
+                cell.addEventListener('click', (e) => {
+                    if (e.target.closest('.event')) return;
+                    openEventModal(dateStr);
+                });
+                return cell;
+            }
+
+            function renderEvents() {
+                document.querySelectorAll('.event-wrapper').forEach(e => e.remove());
+                document.querySelectorAll('.day-cell.holiday-day').forEach(cell => cell.classList.remove('holiday-day'));
+                document.querySelectorAll('.day-cell.has-event').forEach(cell => cell.classList.remove('has-event'));
+
+                const monthEvents = events
+                    .map(event => ({ ...event, displayLevel: -1 }))
+                    .sort((a, b) => parseDate(a.startDate) - parseDate(b.startDate));
+
+                monthEvents.forEach(event => {
+                    let level = 0;
+                    while (true) {
+                        const collision = monthEvents.some(other =>
+                            other.displayLevel === level &&
+                            parseDate(event.startDate) <= parseDate(other.endDate) &&
+                            parseDate(event.endDate) >= parseDate(other.startDate)
+                        );
+                        if (!collision) {
+                            event.displayLevel = level;
+                            break;
+                        }
+                        level++;
+                    }
+                });
+
+                const dayElements = Array.from(calendarBody.querySelectorAll('.day-cell'));
+                if (dayElements.length === 0) return;
+                
+                // 공휴일 스타일 적용
+                monthEvents.forEach(event => {
+                    if (event.isHoliday) {
+                        const cell = dayElements.find(c => c.dataset.date === event.startDate);
+                        if (cell) cell.classList.add('holiday-day');
+                    } else {
+                        // 일반 일정(공휴일 제외)이 있는 날짜 표시
+                        let current = parseDate(event.startDate);
+                        const end = parseDate(event.endDate);
+                        while (current <= end) {
+                            const dateStr = formatDate(current);
+                            const cell = dayElements.find(c => c.dataset.date === dateStr);
+                            if (cell) cell.classList.add('has-event');
+                            current.setDate(current.getDate() + 1);
+                        }
+                    }
+                });
+
+                const firstCell = dayElements[0];
+                if (!firstCell) return;
+
+                const cellWidth = firstCell.offsetWidth; 
+                const eventHeight = 22; 
+                let EVENT_START_OFFSET = 30;
+                const firstDayNumberEl = firstCell.querySelector('.day-number');
+                if (firstDayNumberEl) {
+                    const style = window.getComputedStyle(firstCell);
+                    const paddingTop = parseInt(style.paddingTop.replace('px', '')) || 8; 
+                    EVENT_START_OFFSET = firstDayNumberEl.offsetHeight + paddingTop + 4 + 8;
+                }
+                
+                const hiddenCounts = {};
+
+                monthEvents.forEach(event => {
+                    const startDate = parseDate(event.startDate);
+                    const endDate = parseDate(event.endDate);
+                    let segmentStart = new Date(startDate);
+
+                    while (segmentStart <= endDate) {
+                        const segmentStartStr = formatDate(segmentStart);
+                        const startCell = dayElements.find(c => c.dataset.date === segmentStartStr);
+                        
+                        if (!startCell) {
+                             segmentStart.setDate(segmentStart.getDate() + 1);
+                             continue;
+                        }
+
+                        const weekStart = new Date(segmentStart);
+                        weekStart.setDate(segmentStart.getDate() - segmentStart.getDay()); 
+                        const weekEnd = new Date(weekStart);
+                        weekEnd.setDate(weekEnd.getDate() + 6);
+                        const segmentEnd = new Date(Math.min(endDate.getTime(), weekEnd.getTime()));
+                        const daysInSegment = Math.floor((segmentEnd - segmentStart) / (1000 * 3600 * 24)) + 1;
+                        
+                        if (daysInSegment <= 0) {
+                             segmentStart.setDate(segmentStart.getDate() + 1);
+                             continue;
+                        }
+
+                        if (event.displayLevel >= MAX_VISIBLE_LEVELS) {
+                            hiddenCounts[segmentStartStr] = (hiddenCounts[segmentStartStr] || 0) + 1;
+                            segmentStart = new Date(segmentEnd.getTime() + 24 * 60 * 60 * 1000);
+                            continue;
+                        }
+
+                        const eventWrapper = document.createElement('div');
+                        eventWrapper.className = 'event-wrapper';
+                        eventWrapper.dataset.id = event.id;
+                        const topPosition = startCell.offsetTop + EVENT_START_OFFSET + (event.displayLevel * eventHeight);
+                        const leftPosition = startCell.offsetLeft + 2;
+                        const widthValue = (daysInSegment * cellWidth) - 5; 
+
+                        eventWrapper.style.top = `${topPosition}px`;
+                        eventWrapper.style.left = `${leftPosition}px`;
+                        eventWrapper.style.width = `${widthValue}px`;
+                        
+                        calendarBody.appendChild(eventWrapper);
+
+                        const eventEl = document.createElement('div');
+                        let eventType = 'default';
+                        if (event.completed) eventType = 'completed';
+                        else if (event.isHoliday) eventType = 'holiday';
+                        else if (event.important) eventType = 'important';
+                        
+                        eventEl.className = `event ${eventType}`;
+                        
+                        // 색상 적용 (개별 설정 > 카테고리 설정)
+                        const eventColor = event.color || getCategoryColor(event.category);
+                        if (eventColor && !event.completed && !event.isHoliday) {
+                            eventEl.style.backgroundColor = eventColor;
+                            eventEl.style.color = '#333'; // 파스텔톤 배경에는 어두운 글씨
+                        } else {
+                            eventEl.style.backgroundColor = ''; // 초기화
+                            eventEl.style.color = '';
+                        }
+
+                        if (formatDate(segmentStart) === event.startDate || segmentStart.getDay() === 0) {
+                            eventEl.textContent = event.title;
+                        } else {
+                            eventEl.innerHTML = '&nbsp;';
+                        }
+                        
+                        eventWrapper.appendChild(eventEl);
+                        eventEl.addEventListener('click', (e) => {
+                            e.stopPropagation(); 
+                            openContextMenu(e.target, event.id);
+                        });
+                        
+                        segmentStart = new Date(segmentEnd.getTime() + 24 * 60 * 60 * 1000);
+                    }
+                });
+            }
+
+            function getCategoryColor(category) {
+                if (category === 'todo') return '#FFB3BA';
+                if (category === 'husband') return '#BAE1FF';
+                if (category === 'bag') return '#B2F7EF';
+                const tab = customTabs.find(t => t.id === category);
+                return tab ? tab.color : null;
+            }
+
+            // --- 할 일 목록 기능 ---
+            function renderAllLists() {
+                renderList(todoListEl, 'todo');
+                renderList(husbandListEl, 'husband');
+                renderList(bagListEl, 'bag');
+                
+                customTabs.forEach(tab => {
+                    const listEl = document.getElementById(`${tab.id}-list`);
+                    if(listEl) renderList(listEl, tab.id);
+                });
+            }
+
+            function renderList(container, category) {
+                container.innerHTML = '';
+                // 카테고리 필터링 (기본값 todo 처리 포함)
+                const tasks = events.filter(e => {
+                    if (e.isHoliday) return false;
+                    const cat = e.category || 'todo';
+                    return cat === category;
+                }).sort((a, b) => {
+                    const dateA = parseDate(a.startDate);
+                    const dateB = parseDate(b.startDate);
+                    if (isNaN(dateA) && isNaN(dateB)) return 0;
+                    if (isNaN(dateA)) return 1;
+                    if (isNaN(dateB)) return -1;
+                    return dateA - dateB;
+                });
+
+                tasks.forEach(task => {
+                    const li = document.createElement('li');
+                    li.className = `todo-item ${task.completed ? 'completed' : ''}`;
+                    li.dataset.id = task.id;
+                    
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.className = 'todo-checkbox';
+                    checkbox.checked = task.completed;
+                    checkbox.addEventListener('change', () => {
+                        saveStateForUndo();
+                        task.completed = checkbox.checked;
+                        saveDataToLocalStorage();
+                        renderCalendar(); // 달력에도 반영
+                    });
+
+                    const textSpan = document.createElement('span');
+                    textSpan.className = 'todo-text';
+                    textSpan.textContent = task.title;
+                    textSpan.addEventListener('click', () => {
+                        openTodoModal(task.id);
+                    });
+
+                    let qtySpan;
+                    if (isQuantityCategory(category) && task.quantity) {
+                        qtySpan = document.createElement('span');
+                        qtySpan.className = 'todo-quantity';
+                        qtySpan.textContent = `${task.quantity}개`;
+                        qtySpan.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            openTodoModal(task.id);
+                        });
+                    }
+
+                    const dateSpan = document.createElement('span');
+                    dateSpan.className = 'todo-date';
+                    if (task.startDate) {
+                        dateSpan.textContent = task.startDate;
+                    } else {
+                        dateSpan.style.display = 'none';
+                    }
+                    dateSpan.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openTodoModal(task.id);
+                    });
+
+                    const deleteBtn = document.createElement('button');
+                    deleteBtn.className = 'todo-delete-btn';
+                    deleteBtn.innerHTML = '&times;';
+                    deleteBtn.title = '삭제';
+                    deleteBtn.addEventListener('click', () => {
+                        saveStateForUndo();
+                        if(confirm('이 할 일을 삭제하시겠습니까?')) {
+                            events = events.filter(e => e.id !== task.id);
+                            saveDataToLocalStorage();
+                            renderCalendar();
+                        }
+                    });
+
+                    li.appendChild(checkbox);
+                    li.appendChild(textSpan);
+                    if (qtySpan) li.appendChild(qtySpan);
+                    
+                    const spacer = document.createElement('div');
+                    spacer.style.flex = '1';
+                    spacer.style.cursor = 'pointer';
+                    spacer.addEventListener('click', () => openTodoModal(task.id));
+                    li.appendChild(spacer);
+
+                    li.appendChild(dateSpan);
+                    li.appendChild(deleteBtn);
+                    container.appendChild(li);
+                });
+            }
+
+            function addItem(textInput, dateInput, category, countInput = null) {
+                const text = textInput.value.trim();
+                let date = dateInput.value;
+                const quantity = countInput ? countInput.value : null;
+
+                // 8자리 숫자 입력 시 자동 변환 (YYYYMMDD -> YYYY-MM-DD)
+                if (/^\d{8}$/.test(date)) {
+                    date = `${date.slice(0,4)}-${date.slice(4,6)}-${date.slice(6,8)}`;
+                }
+
+                if (!text) {
+                    alert('내용을 입력해주세요.');
+                    return;
+                }
+
+                saveStateForUndo();
+                events.push({
+                    id: category + '-' + Date.now(),
+                    title: text,
+                    startDate: date,
+                    endDate: date,
+                    completed: false,
+                    important: false,
+                    details: '',
+                    category: category,
+                    quantity: quantity
+                });
+
+                textInput.value = '';
+                if (countInput) countInput.value = '1';
+                saveDataToLocalStorage();
+                renderCalendar();
+            }
+
+            addTodoBtn.addEventListener('click', () => addItem(newTodoText, newTodoDate, 'todo'));
+            addHusbandBtn.addEventListener('click', () => addItem(newHusbandText, newHusbandDate, 'husband'));
+            addBagBtn.addEventListener('click', () => addItem(newBagText, newBagDate, 'bag', newBagCount));
+            newTodoText.addEventListener('keydown', (e) => { if (e.key === 'Enter') addTodoBtn.click(); });
+            
+            // 날짜 자동 포맷 (8자리 입력 시)
+            [newTodoDate, newHusbandDate, newBagDate].forEach(input => {
+                input.addEventListener('input', (e) => {
+                    const val = e.target.value.replace(/\D/g, '');
+                    if (val.length === 8) e.target.value = `${val.slice(0,4)}-${val.slice(4,6)}-${val.slice(6,8)}`;
+                });
+            });
+
+            // 날짜 선택기(달력) 연동 기능
+            function setupDatePicker(textInput, btn) {
+                const hiddenDateInput = document.createElement('input');
+                hiddenDateInput.type = 'date';
+                
+                // 스타일 설정: 버튼 위치에 투명하게 배치 (앵커 역할)
+                hiddenDateInput.style.position = 'absolute';
+                hiddenDateInput.style.right = '5px';
+                hiddenDateInput.style.top = '50%';
+                hiddenDateInput.style.transform = 'translateY(-50%)';
+                hiddenDateInput.style.width = '20px';
+                hiddenDateInput.style.height = '20px';
+                hiddenDateInput.style.opacity = '0';
+                hiddenDateInput.style.zIndex = '-1';
+                hiddenDateInput.tabIndex = -1;
+                
+                // 버튼의 부모 요소(.date-input-wrapper)에 추가
+                btn.parentElement.appendChild(hiddenDateInput);
+
+                btn.addEventListener('click', () => {
+                    if (textInput.value) hiddenDateInput.value = textInput.value;
+                    hiddenDateInput.showPicker();
+                });
+
+                hiddenDateInput.addEventListener('change', () => {
+                    textInput.value = hiddenDateInput.value;
+                });
+            }
+            setupDatePicker(newTodoDate, todoDateBtn);
+            setupDatePicker(newHusbandDate, husbandDateBtn);
+            setupDatePicker(newBagDate, bagDateBtn);
+
+            newTodoDate.addEventListener('keydown', (e) => { if (e.key === 'Enter') addTodoBtn.click(); });
+            newHusbandDate.addEventListener('keydown', (e) => { if (e.key === 'Enter') addHusbandBtn.click(); });
+            newBagDate.addEventListener('keydown', (e) => { if (e.key === 'Enter') addBagBtn.click(); });
+            newHusbandText.addEventListener('keydown', (e) => { if (e.key === 'Enter') addHusbandBtn.click(); });
+            newBagText.addEventListener('keydown', (e) => { if (e.key === 'Enter') addBagBtn.click(); });
+
+            // --- 커스텀 탭 기능 ---
+            function renderCustomTabs() {
+                // 기존 커스텀 탭 버튼 및 컨텐츠 제거 (초기화)
+                document.querySelectorAll('.custom-tab-btn').forEach(el => el.remove());
+                // + 버튼 제거 후 다시 추가
+                if(addTabBtn.parentNode) addTabBtn.remove();
+
+                // 커스텀 탭 렌더링
+                customTabs.forEach(tab => {
+                    // 탭 버튼 생성
+                    const tabEl = document.createElement('div');
+                    tabEl.className = 'side-tab custom-tab-btn';
+                    tabEl.dataset.tab = tab.id;
+                    tabEl.textContent = tab.name;
+                    
+                    // 탭 삭제 버튼
+                    const deleteBtn = document.createElement('span');
+                    deleteBtn.className = 'tab-delete-btn';
+                    deleteBtn.innerHTML = '&times;';
+                    deleteBtn.title = '탭 삭제';
+                    deleteBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        deleteCustomTab(tab.id);
+                    };
+                    tabEl.appendChild(deleteBtn);
+
+                    sideTabsContainer.appendChild(tabEl);
+
+                    // 탭 컨텐츠 영역 생성 (없을 경우에만)
+                    if (!document.getElementById(tab.id)) {
+                        const contentEl = document.createElement('div');
+                        contentEl.id = tab.id;
+                        contentEl.className = 'tab-content';
+                        
+                        const inputContainer = document.createElement('div');
+                        inputContainer.className = 'todo-input-container';
+                        
+                        const textInput = document.createElement('input');
+                        textInput.type = 'text';
+                        textInput.className = 'todo-input-text';
+                        textInput.placeholder = tab.hasQuantity ? '물품 입력' : '할 일 입력';
+                        
+                        const dateWrapper = document.createElement('div');
+                        dateWrapper.className = 'date-input-wrapper';
+
+                        const dateInput = document.createElement('input');
+                        dateInput.type = 'text';
+                        dateInput.className = 'todo-input-date';
+                        dateInput.placeholder = 'YYYYMMDD';
+                        dateInput.maxLength = 10;
+                        dateInput.style.width = '100%';
+                        dateInput.style.paddingRight = '30px';
+                        dateInput.addEventListener('input', (e) => {
+                            const val = e.target.value.replace(/\D/g, '');
+                            if (val.length === 8) e.target.value = `${val.slice(0,4)}-${val.slice(4,6)}-${val.slice(6,8)}`;
+                        });
+
+                        const dateBtn = document.createElement('button');
+                        dateBtn.className = 'date-picker-btn';
+                        dateBtn.tabIndex = -1;
+                        dateBtn.textContent = '📅';
+                        
+                        dateWrapper.appendChild(dateInput);
+                        dateWrapper.appendChild(dateBtn);
+                        setupDatePicker(dateInput, dateBtn);
+                        
+                        let countInput = null;
+                        if (tab.hasQuantity) {
+                            countInput = document.createElement('input');
+                            countInput.type = 'number';
+                            countInput.className = 'todo-input-count';
+                            countInput.placeholder = '수량';
+                            countInput.min = '1';
+                            countInput.value = '1';
+                            inputContainer.appendChild(textInput);
+                            inputContainer.appendChild(countInput);
+                        } else {
+                            inputContainer.appendChild(textInput);
+                        }
+                        inputContainer.appendChild(dateWrapper);
+                        
+                        const addBtn = document.createElement('button');
+                        addBtn.className = 'todo-add-btn';
+                        addBtn.textContent = '추가';
+                        addBtn.addEventListener('click', () => addItem(textInput, dateInput, tab.id, countInput));
+                        textInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') addBtn.click(); });
+                        dateInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') addBtn.click(); });
+                        inputContainer.appendChild(addBtn);
+                        
+                        const listUl = document.createElement('ul');
+                        listUl.className = 'todo-list';
+                        listUl.id = `${tab.id}-list`;
+                        
+                        contentEl.appendChild(inputContainer);
+                        contentEl.appendChild(listUl);
+                        
+                        // 메모장 위에 삽입
+                        sidePanel.insertBefore(contentEl, document.getElementById('memo-container'));
+                    }
+                });
+
+                // + 버튼 추가
+                addTabBtn.className = 'side-tab side-tab-add';
+                addTabBtn.textContent = '+';
+                addTabBtn.title = '탭 추가';
+                addTabBtn.addEventListener('click', () => {
+                    newTabNameInput.value = '';
+                    newTabQuantityInput.checked = false;
+                    newTabModal.style.display = 'flex';
+                    newTabNameInput.focus();
+                });
+                sideTabsContainer.appendChild(addTabBtn);
+
+                // 탭 이벤트 바인딩
+                bindTabEvents();
+            }
+
+            function deleteCustomTab(tabId) {
+                if (!confirm('이 탭을 삭제하시겠습니까? 포함된 할 일 목록은 유지되지만 탭은 사라집니다.')) return;
+                saveStateForUndo();
+                
+                // 탭 데이터 삭제
+                customTabs = customTabs.filter(t => t.id !== tabId);
+                
+                // DOM 요소 삭제
+                const contentEl = document.getElementById(tabId);
+                if (contentEl) contentEl.remove();
+                
+                saveDataToLocalStorage();
+                renderCustomTabs();
+                // 첫 번째 탭으로 이동
+                document.querySelector('.side-tab[data-tab="todo-tab"]').click();
+            }
+
+            function isQuantityCategory(category) {
+                if (category === 'bag') return true;
+                const tab = customTabs.find(t => t.id === category);
+                return tab ? tab.hasQuantity : false;
+            }
+
+            // --- 탭 전환 기능 ---
+            function bindTabEvents() {
+                const allTabs = document.querySelectorAll('.side-tab:not(.side-tab-add)');
+                allTabs.forEach(tab => {
+                    tab.onclick = () => {
+                        document.querySelectorAll('.side-tab').forEach(t => t.classList.remove('active'));
+                        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                        
+                        tab.classList.add('active');
+                        const content = document.getElementById(tab.dataset.tab);
+                        if(content) content.classList.add('active');
+                    };
+                });
+            }
+
+            // --- 메모 및 혜택 저장 ---
+            function renderMemo() {
+                const memoKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
+                let content = memos[memoKey] || '';
+                if (Array.isArray(content)) content = content.join('\n');
+                monthlyMemoTextarea.value = content;                
+                benefitsModalTitle.textContent = benefitsTitle;
+                benefitsModalTextarea.value = benefitsInfo || '';
+            }
+
+            monthlyMemoTextarea.addEventListener('change', () => {
+                saveStateForUndo();
+                const memoKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
+                memos[memoKey] = monthlyMemoTextarea.value;
+                saveDataToLocalStorage();
+            });
+
+            benefitsModalTextarea.addEventListener('change', () => {
+                saveStateForUndo();
+                benefitsInfo = benefitsModalTextarea.value;
+                saveDataToLocalStorage();
+            });
+
+            function initMonthTabs() {
+                for (let i = 1; i <= 12; i++) {
+                    const tab = document.createElement('div');
+                    tab.className = 'month-tab';
+                    tab.textContent = `${i}월`;
+                    tab.dataset.month = i - 1;
+                    monthTabsContainer.appendChild(tab);
+                }
+            }
+
+            function updateActiveMonthTab() {
+                const currentMonth = currentDate.getMonth();
+                document.querySelectorAll('.month-tab').forEach(tab => {
+                    tab.classList.toggle('active', parseInt(tab.dataset.month) === currentMonth);
+                });
+            }
+            
+            // --- 할 일 상세 모달 기능 ---
+            function openTodoModal(id) {
+                const task = events.find(e => e.id === id);
+                if (!task) return;
+                
+                todoIdInput.value = task.id;
+                todoTitleInput.value = task.title;
+                todoDateInput.value = task.startDate;
+                todoDetailsInput.value = task.details || '';
+                
+                if (isQuantityCategory(task.category)) {
+                    todoQuantityContainer.style.display = 'block';
+                    todoQuantityInput.value = task.quantity || 1;
+                } else {
+                    todoQuantityContainer.style.display = 'none';
+                }
+                
+                todoModal.style.display = 'flex';
+            }
+
+            function closeTodoModal() { todoModal.style.display = 'none'; }
+
+            saveTodoDetailBtn.addEventListener('click', () => {
+                const id = todoIdInput.value;
+                const taskIndex = events.findIndex(e => e.id === id);
+                if (taskIndex > -1) {
+                    saveStateForUndo();
+                    events[taskIndex].title = todoTitleInput.value;
+                    events[taskIndex].startDate = todoDateInput.value;
+                    events[taskIndex].endDate = todoDateInput.value;
+                    events[taskIndex].details = todoDetailsInput.value;
+                    
+                    if (isQuantityCategory(events[taskIndex].category)) {
+                        events[taskIndex].quantity = todoQuantityInput.value;
+                    }
+
+                    saveDataToLocalStorage();
+                    renderCalendar();
+                    closeTodoModal();
+                }
+            });
+
+            closeTodoModalBtn.addEventListener('click', closeTodoModal);
+
+            // --- 모달 및 컨텍스트 메뉴 ---
+            function renderColorPicker(selectedColor) {
+                colorPickerContainer.innerHTML = '';
+                pastelColors.forEach(color => {
+                    const swatch = document.createElement('div');
+                    swatch.className = 'color-swatch';
+                    swatch.style.backgroundColor = color;
+                    swatch.dataset.color = color;
+                    if (color === selectedColor) swatch.classList.add('selected');
+                    
+                    swatch.onclick = () => {
+                        document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+                        swatch.classList.add('selected');
+                    };
+                    colorPickerContainer.appendChild(swatch);
+                });
+            }
+
+            function openEventModal(date, eventId = null) {
+                currentEditingEventId = eventId;
+                if (eventId) {
+                    const event = events.find(e => e.id === eventId);
+                    modalTitle.textContent = '일정 수정';
+                    eventIdInput.value = event.id;
+                    eventTitleInput.value = event.title;
+                    eventStartDateInput.value = event.startDate;
+                    eventEndDateInput.value = event.endDate;
+                    renderColorPicker(event.color);
+                    deleteEventBtn.style.display = 'block';
+                } else {
+                    modalTitle.textContent = '일정 추가';
+                    eventIdInput.value = '';
+                    eventTitleInput.value = '';
+                    eventStartDateInput.value = date;
+                    eventEndDateInput.value = date;
+                    renderColorPicker(null);
+                    deleteEventBtn.style.display = 'none';
+                }
+                eventModal.style.display = 'flex';
+                eventTitleInput.focus();
+            }
+            function closeEventModal() { eventModal.style.display = 'none'; }
+            
+            function openContextMenu(target, eventId) {
+                currentEditingEventId = eventId;
+                const rect = target.getBoundingClientRect();
+                contextMenu.style.top = `${rect.bottom + window.scrollY}px`;
+                contextMenu.style.left = `${rect.left + window.scrollX}px`;
+                contextMenu.style.display = 'block';
+                const event = events.find(e => e.id === eventId);
+                completeEventBtn.textContent = event.completed ? '완료 취소' : '완료';
+            }
+            function closeContextMenu() { contextMenu.style.display = 'none'; }
+
+            // --- 날짜 선택 모달 ---
+            function openYearSelector() {
+                selectorDate = new Date(currentDate);
+                populateYearGrid();
+                dateSelectorModal.dataset.type = 'year';
+                dateSelectorModal.style.display = 'flex';
+                selectorPrevBtn.style.visibility = 'hidden';
+                selectorNextBtn.style.visibility = 'hidden';
+                selectorGrid.style.gridTemplateColumns = 'repeat(5, 1fr)';
+                dateSelectorModal.querySelector('.modal-content').style.width = '380px';
+            }
+
+            function openMonthSelector() {
+                selectorDate = new Date(currentDate);
+                populateMonthGrid();
+                dateSelectorModal.dataset.type = 'month';
+                dateSelectorModal.style.display = 'flex';
+                selectorPrevBtn.style.visibility = 'visible';
+                selectorNextBtn.style.visibility = 'visible';
+                selectorGrid.style.gridTemplateColumns = 'repeat(4, 1fr)';
+                dateSelectorModal.querySelector('.modal-content').style.width = '300px';
+            }
+
+            function populateYearGrid() {
+                selectorGrid.innerHTML = '';
+                selectorTitle.textContent = '연도 선택';
+                const years = [2026, 2027, 2028, 2029, 2030];
+                years.forEach(year => {
+                    const item = document.createElement('div');
+                    item.className = 'selector-item';
+                    item.textContent = year;
+                    item.dataset.year = year;
+                    if (year === currentDate.getFullYear()) item.classList.add('active');
+                    selectorGrid.appendChild(item);
+                });
+            }
+
+            function populateMonthGrid() {
+                selectorGrid.innerHTML = '';
+                selectorTitle.textContent = `${selectorDate.getFullYear()}년`;
+                for (let i = 0; i < 12; i++) {
+                    const item = document.createElement('div');
+                    item.className = 'selector-item';
+                    item.textContent = `${i + 1}월`;
+                    item.dataset.month = i;
+                    if (i === currentDate.getMonth() && selectorDate.getFullYear() === currentDate.getFullYear()) {
+                        item.classList.add('active');
+                    }
+                    selectorGrid.appendChild(item);
+                }
+            }
+
+            function closeDateSelector() { dateSelectorModal.style.display = 'none'; }
+
+            // --- 데이터 저장/로드 ---
+            function saveDataToLocalStorage() { 
+                localStorage.setItem('parentingCalendarData', JSON.stringify({ events, memos, benefitsInfo, benefitsTitle, customTabs, essentialData })); 
+            }
+
+            function loadDataFromLocalStorage() {
+                const savedData = localStorage.getItem('parentingCalendarData');
+                if (savedData) {
+                    const data = JSON.parse(savedData);
+                    events = data.events || [];
+                    memos = data.memos || {};
+                    if (data.benefitsInfo) benefitsInfo = data.benefitsInfo;
+                    if (data.benefitsTitle) benefitsTitle = data.benefitsTitle;
+                    if (data.customTabs) customTabs = data.customTabs;
+                    
+                    if (data.essentialData) {
+                        essentialData = data.essentialData;
+                        // 저장된 데이터가 이전 버전('출생신고'로 시작)인 경우 새 기본값으로 갱신
+                        if (essentialData.todo && essentialData.todo.length > 0 && essentialData.todo[0].text.startsWith("출생신고")) {
+                            essentialData = JSON.parse(JSON.stringify(defaultEssentialData));
+                        }
+                        
+                        // 기존 데이터에 isDefault 속성 마이그레이션
+                        ['todo', 'husband'].forEach(cat => {
+                            if (essentialData[cat]) {
+                                essentialData[cat].forEach(item => {
+                                    if (item.isDefault === undefined) {
+                                        item.isDefault = defaultEssentialData[cat].some(d => d.text === item.text);
+                                    }
+                                });
+                            }
+                        });
+                    } else {
+                        essentialData = JSON.parse(JSON.stringify(defaultEssentialData));
+                    }
+                    
+                    // 기존 데이터 마이그레이션 (category 추가)
+                    events.forEach(e => {
+                        if (!e.category && !e.isHoliday) e.category = 'todo';
+                    });
+                }
+                const savedWidth = localStorage.getItem('schedulerWidth');
+                if (savedWidth) scheduler.style.flex = `0 0 ${savedWidth}px`;
+                
+                renderCustomTabs();
+                initializeDefaultLists();
+            }
+
+            function initializeDefaultLists() {
+                const todoTasks = [
+                    { title: "BCG 예방접종 (생후 4주 이내)", details: "보건소(피내용-무료) 또는 지정 의료기관(경피용-유료) 방문 접종. 예방접종도우미 사이트에서 지정 의료기관 확인 가능." },
+                    { title: "B형 간염 2차 접종 (생후 1개월)", details: "지정 의료기관 및 보건소 방문 접종. 아기수첩 지참." },
+                    { title: "산후 검진 받기 (출산 6주 후)", details: "출산한 산부인과 방문 예약. 자궁 회복 상태, 빈혈, 혈압 등 확인." },
+                    { title: "어린이집 입소 대기 신청 (아이사랑)", details: "임신육아종합포털 아이사랑(www.childcare.go.kr) 또는 모바일 앱 접속 -> 아동등록 -> 입소대기신청 (빠를수록 유리)" },
+                    { title: "정부지원 산후도우미 신청", details: "복지로(www.bokjiro.go.kr) 온라인 신청 또는 관할 보건소 방문 신청. (출산 예정일 40일 전 ~ 출산 후 30일 이내)" },
+                    { title: "아기 이름 짓기", details: "작명소 이용 또는 직접 작명. 출생신고(30일 이내) 전까지 결정 필요." },
+                    { title: "신생아 딤플/설소대/황달 확인", details: "조리원 퇴소 시 또는 소아과 첫 검진(BCG 접종 등) 시 의사에게 확인 요청." },
+                    { title: "산모 영양제 챙기기 (철분, 칼슘)", details: "보건소 철분제 지원 여부 확인. 출산 후 최소 3개월까지 복용 권장." },
+                    { title: "매일 좌욕 및 회음부 관리", details: "하루 2~3회, 5~10분 정도 온수 좌욕. 전용 좌욕기 사용 권장." },
+                    { title: "손목/관절 보호 (보호대 착용)", details: "수유 시나 아기 안을 때 손목보호대 착용 생활화. 무리한 관절 사용 자제." }
+                ];
+
+                const husbandTasks = [
+                    { title: "출생신고 (30일 이내)", details: "1. 신고기한: 출생 후 1개월 이내 (경과 시 과태료)\n2. 방문신고: 주소지 관할 행정복지센터(주민센터) 또는 시/구청. (준비물: 출생증명서 원본, 신분증, 통장사본)\n3. 온라인신고: 대법원 전자가족관계등록시스템 (참여 병원만 가능, 부모 공인인증서 필요)\n※ 신고 시 '행복출산 원스톱 서비스'로 양육수당/부모급여 등 일괄 신청 추천" },
+                    { title: "첫만남이용권 신청", details: "주민센터 방문 또는 복지로/정부24 온라인 신청. (국민행복카드 바우처 지급)" },
+                    { title: "부모급여 신청", details: "주민센터 방문 또는 복지로/정부24 온라인 신청. (행복출산 원스톱 서비스로 일괄 신청 추천)" },
+                    { title: "아동수당 신청", details: "주민센터 방문 또는 복지로/정부24 온라인 신청. (행복출산 원스톱 서비스로 일괄 신청 추천)" },
+                    { title: "전기세 감면 신청 (한전 123)", details: "한전 고객센터(국번없이 123) 전화 또는 한전 사이버지점 온라인 신청. (출생신고 후 신청 가능, 월 최대 16,000원 한도)" },
+                    { title: "가스비 감면 신청", details: "관할 도시가스사 콜센터 전화 신청. (출생신고 후 신청 가능)" },
+                    { title: "건강보험 피부양자 등록", details: "직장가입자: 회사 담당부서에 등본 제출 및 요청 / 지역가입자: 공단 지사 방문 또는 팩스/전화 신청." },
+                    { title: "자동차 보험 자녀 할인 특약", details: "가입 보험사 고객센터 또는 앱/홈페이지 통해 '자녀 할인 특약' 가입. (임신확인서 또는 등본 필요, 환급 가능)" },
+                    { title: "회사 출산 휴가 신청", details: "회사 내규 확인 후 인사팀/담당부서에 신청서 제출. (배우자 출산휴가)" },
+                    { title: "보건소 유축기 대여/반납", details: "관할 보건소 모자보건실 전화 문의 및 예약. (신분증, 주민등록등본 등 지참)" }
+                ];
+
+                let updated = false;
+
+                // 기존 항목에 세부사항이 없으면 업데이트
+                events.forEach(event => {
+                    if (!event.details) {
+                        const todoMatch = todoTasks.find(t => t.title === event.title);
+                        if (todoMatch) { event.details = todoMatch.details; updated = true; }
+                        else {
+                            const husbandMatch = husbandTasks.find(t => t.title === event.title);
+                            if (husbandMatch) { event.details = husbandMatch.details; updated = true; }
+                        }
+                    }
+                });
+
+                // 출산 후 해야할 일 기본값 (남편 할 일과 중복 제외)
+                if (!events.some(e => e.category === 'todo')) {
+                    const todoTasks = [
+                        { title: "BCG 예방접종 (생후 4주 이내)", details: "보건소(피내용-무료) 또는 지정 의료기관(경피용-유료) 방문 접종. 예방접종도우미 사이트에서 지정 의료기관 확인 가능." },
+                        { title: "B형 간염 2차 접종 (생후 1개월)", details: "지정 의료기관 및 보건소 방문 접종. 아기수첩 지참." },
+                        { title: "산후 검진 받기 (출산 6주 후)", details: "출산한 산부인과 방문 예약. 자궁 회복 상태, 빈혈, 혈압 등 확인." },
+                        { title: "어린이집 입소 대기 신청 (아이사랑)", details: "임신육아종합포털 아이사랑(www.childcare.go.kr) 또는 모바일 앱 접속 -> 아동등록 -> 입소대기신청 (빠를수록 유리)" },
+                        { title: "정부지원 산후도우미 신청", details: "복지로(www.bokjiro.go.kr) 온라인 신청 또는 관할 보건소 방문 신청. (출산 예정일 40일 전 ~ 출산 후 30일 이내)" },
+                        { title: "아기 이름 짓기", details: "작명소 이용 또는 직접 작명. 출생신고(30일 이내) 전까지 결정 필요." },
+                        { title: "신생아 딤플/설소대/황달 확인", details: "조리원 퇴소 시 또는 소아과 첫 검진(BCG 접종 등) 시 의사에게 확인 요청." },
+                        { title: "산모 영양제 챙기기 (철분, 칼슘)", details: "보건소 철분제 지원 여부 확인. 출산 후 최소 3개월까지 복용 권장." },
+                        { title: "매일 좌욕 및 회음부 관리", details: "하루 2~3회, 5~10분 정도 온수 좌욕. 전용 좌욕기 사용 권장." },
+                        { title: "손목/관절 보호 (보호대 착용)", details: "수유 시나 아기 안을 때 손목보호대 착용 생활화. 무리한 관절 사용 자제." }
+                    ];
+                    todoTasks.forEach(item => {
+                        events.push({
+                            id: 'todo-' + Date.now() + Math.random(),
+                            title: item.title,
+                            startDate: '',
+                            endDate: '',
+                            completed: false,
+                            category: 'todo',
+                            details: item.details
+                        });
+                    });
+                    updated = true;
+                }
+
+                // 남편이 해야할 일 기본값
+                if (!events.some(e => e.category === 'husband')) {
+                    const husbandTasks = [
+                        { title: "출생신고 (30일 이내)", details: "관할 주민센터 방문 또는 대법원 전자가족관계등록시스템 온라인 신고. (준비물: 출생증명서, 신분증)" },
+                        { title: "출생신고 (30일 이내)", details: "1. 신고기한: 출생 후 1개월 이내 (경과 시 과태료)\n2. 방문신고: 주소지 관할 행정복지센터(주민센터) 또는 시/구청. (준비물: 출생증명서 원본, 신분증, 통장사본)\n3. 온라인신고: 대법원 전자가족관계등록시스템 (참여 병원만 가능, 부모 공인인증서 필요)\n※ 신고 시 '행복출산 원스톱 서비스'로 양육수당/부모급여 등 일괄 신청 추천" },
+                        { title: "첫만남이용권 신청", details: "주민센터 방문 또는 복지로/정부24 온라인 신청. (국민행복카드 바우처 지급)" },
+                        { title: "부모급여 신청", details: "주민센터 방문 또는 복지로/정부24 온라인 신청. (행복출산 원스톱 서비스로 일괄 신청 추천)" },
+                        { title: "아동수당 신청", details: "주민센터 방문 또는 복지로/정부24 온라인 신청. (행복출산 원스톱 서비스로 일괄 신청 추천)" },
+                        { title: "전기세 감면 신청 (한전 123)", details: "한전 고객센터(국번없이 123) 전화 또는 한전 사이버지점 온라인 신청. (출생신고 후 신청 가능, 월 최대 16,000원 한도)" },
+                        { title: "가스비 감면 신청", details: "관할 도시가스사 콜센터 전화 신청. (출생신고 후 신청 가능)" },
+                        { title: "건강보험 피부양자 등록", details: "직장가입자: 회사 담당부서에 등본 제출 및 요청 / 지역가입자: 공단 지사 방문 또는 팩스/전화 신청." },
+                        { title: "자동차 보험 자녀 할인 특약", details: "가입 보험사 고객센터 또는 앱/홈페이지 통해 '자녀 할인 특약' 가입. (임신확인서 또는 등본 필요, 환급 가능)" },
+                        { title: "회사 출산 휴가 신청", details: "회사 내규 확인 후 인사팀/담당부서에 신청서 제출. (배우자 출산휴가)" },
+                        { title: "보건소 유축기 대여/반납", details: "관할 보건소 모자보건실 전화 문의 및 예약. (신분증, 주민등록등본 등 지참)" }
+                    ];
+                    husbandTasks.forEach(item => {
+                        events.push({
+                            id: 'husband-' + Date.now() + Math.random(),
+                            title: item.title,
+                            startDate: '',
+                            endDate: '',
+                            completed: false,
+                            category: 'husband',
+                            details: item.details
+                        });
+                    });
+                    updated = true;
+                }
+
+                // 출산가방 싸기 기본값
+                if (!events.some(e => e.category === 'bag')) {
+                    const bagItems = [
+                        "산모수첩/신분증/국민행복카드", "세면도구 (칫솔/치약/샴푸/바디워시/폼클렌징)", "수건 (3~4장)",
+                        "기초 화장품 (스킨/로션/립밤/튼살크림)", "머리끈/빗", "속옷 (수유브라 2~3, 팬티 3~4)",
+                        "내의 (레깅스)/수면 양말 (목 긴 것)", "슬리퍼 (실내용)", "가디건 (체온 유지)",
+                        "산모패드/오버나이트 생리대", "수유패드/모유저장팩", "손목보호대/복대",
+                        "텀블러/구부러지는 빨대", "휴대폰 충전기/멀티탭", "영양제 (철분/칼슘/유산균)",
+                        "마스크", "퇴원 시 입을 옷 (산모)",
+                        "배냇저고리/속싸개/겉싸개 (아기 퇴원용)", "아기 모자/양말/손싸개", "가제손수건 (10~20장)",
+                        "물티슈/기저귀 (신생아용)", "바구니 카시트",
+                        "보호자 침구류/세면도구/편한 옷"
+                    ];
+                    const today = formatDate(new Date());
+                    bagItems.forEach(title => {
+                        events.push({
+                            id: 'bag-' + Date.now() + Math.random(),
+                            title: title,
+                            startDate: today,
+                            endDate: today,
+                            completed: false,
+                            category: 'bag',
+                            quantity: 1
+                        });
+                    });
+                    updated = true;
+                }
+                saveDataToLocalStorage();
+                if (updated) saveDataToLocalStorage();
+            }
+
+            // --- 리사이저 기능 ---
+            let isResizing = false;
+            resizer.addEventListener('mousedown', (e) => {
+                isResizing = true;
+                const startX = e.clientX;
+                const startWidth = scheduler.offsetWidth;
+                const onMouseMove = (moveEvent) => {
+                    if (!isResizing) return;
+                    const diff = moveEvent.clientX - startX;
+                    const newWidth = Math.max(600, startWidth + diff);
+                    scheduler.style.flex = `0 0 ${newWidth}px`;
+                };
+                const onMouseUp = () => {
+                    isResizing = false;
+                    document.removeEventListener('mousemove', onMouseMove);
+                    document.removeEventListener('mouseup', onMouseUp);
+                    localStorage.setItem('schedulerWidth', scheduler.offsetWidth);
+                };
+                document.addEventListener('mousemove', onMouseMove);
+                document.addEventListener('mouseup', onMouseUp);
+            });
+
+            // --- 이벤트 핸들러 ---
+            prevMonthBtn.addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() - 1); renderCalendar(); });
+            nextMonthBtn.addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() + 1); renderCalendar(); });
+            todayBtn.addEventListener('click', () => { currentDate = new Date(); renderCalendar(); });
+            undoBtn.addEventListener('click', undoLastAction);
+            redoBtn.addEventListener('click', redoLastAction);
+            if (mobileBtn) {
+                mobileBtn.addEventListener('click', () => {
+                    const width = 390;
+                    const height = 844;
+                    const left = (window.screen.width / 2) - (width / 2);
+                    const top = (window.screen.height / 2) - (height / 2);
+                    window.open(window.location.href, 'MobileWindow', `width=${width},height=${height},top=${top},left=${left},resizable=yes,scrollbars=yes`);
+                });
+            }
+            resetBtn.addEventListener('click', () => {
+                const customDefault = localStorage.getItem('parentingCalendarCustomDefault');
+                if (customDefault) {
+                    if (confirm('저장된 디폴트 상태로 복구하시겠습니까?')) {
+                        localStorage.setItem('parentingCalendarData', customDefault);
+                        location.reload();
+                    }
+                    return;
+                }
+                if (confirm('모든 데이터를 삭제하고 최초 상태로 되돌리시겠습니까? (복구 불가)')) {
+                    localStorage.removeItem('parentingCalendarData');
+                    localStorage.removeItem('schedulerWidth');
+                    location.reload();
+                }
+            });
+            currentYearEl.addEventListener('click', openYearSelector);
+            currentMonthEl.addEventListener('click', openMonthSelector);
+
+            monthTabsContainer.addEventListener('click', (e) => {
+                if (e.target.classList.contains('month-tab')) {
+                    currentDate.setMonth(parseInt(e.target.dataset.month));
+                    renderCalendar();
+                }
+            });
+            
+            eventStartDateInput.addEventListener('change', () => { if (eventEndDateInput.value < eventStartDateInput.value) eventEndDateInput.value = eventStartDateInput.value; });
+            cancelBtn.addEventListener('click', closeEventModal);
+
+            saveEventBtn.addEventListener('click', () => {
+                const id = eventIdInput.value;
+                const title = eventTitleInput.value.trim();
+                const startDate = eventStartDateInput.value;
+                const endDate = eventEndDateInput.value;
+                const selectedSwatch = document.querySelector('.color-swatch.selected');
+                const color = selectedSwatch ? selectedSwatch.dataset.color : null;
+                
+                if (!title || !startDate || !endDate) return alert('일정 내용과 날짜를 모두 입력해주세요.');
+                if (endDate < startDate) return alert('종료일은 시작일보다 빠를 수 없습니다.');
+                
+                if (id) {
+                    saveStateForUndo();
+                    const eventIndex = events.findIndex(e => e.id === id);
+                    if (eventIndex > -1) events[eventIndex] = { ...events[eventIndex], title, startDate, endDate, color };
+                } else {
+                    events.push({ id: 'event-' + Date.now(), title, startDate, endDate, completed: false, color });
+                }
+      
+                saveDataToLocalStorage();
+                eventModal.style.display = 'none';
+                renderCalendar();
+            });
+            eventTitleInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveEventBtn.click(); });
+            
+            deleteEventBtn.addEventListener('click', () => {
+                if (confirm('이 일정을 삭제하시겠습니까?')) {
+                    saveStateForUndo();
+                    events = events.filter(e => e.id !== currentEditingEventId);
+                    saveDataToLocalStorage();
+                    renderCalendar();
+                    closeEventModal();
+                }
+            });
+            completeEventBtn.addEventListener('click', () => {
+                saveStateForUndo();
+                const eventIndex = events.findIndex(e => e.id === currentEditingEventId);
+                if (eventIndex > -1) events[eventIndex].completed = !events[eventIndex].completed;
+                saveDataToLocalStorage();
+                renderCalendar();
+                closeContextMenu();
+            });
+
+            editEventBtn.addEventListener('click', () => {
+                const event = events.find(e => e.id === currentEditingEventId);
+                closeContextMenu();
+                openEventModal(event.startDate, event.id);
+            });
+            deleteContextBtn.addEventListener('click', () => {
+                closeContextMenu();
+                if (confirm('이 일정을 삭제하시겠습니까?')) {
+                    saveStateForUndo();
+                    events = events.filter(e => e.id !== currentEditingEventId);
+                    saveDataToLocalStorage();
+                    renderCalendar();
+                }
+            });
+
+            selectorPrevBtn.addEventListener('click', () => {
+                if (dateSelectorModal.dataset.type === 'year') { selectorDate.setFullYear(selectorDate.getFullYear() - 10); populateYearGrid(); }
+                else { selectorDate.setFullYear(selectorDate.getFullYear() - 1); populateMonthGrid(); }
+            });
+            selectorNextBtn.addEventListener('click', () => {
+                if (dateSelectorModal.dataset.type === 'year') { selectorDate.setFullYear(selectorDate.getFullYear() + 10); populateYearGrid(); }
+                else { selectorDate.setFullYear(selectorDate.getFullYear() + 1); populateMonthGrid(); }
+            });
+            selectorGrid.addEventListener('click', (e) => {
+                if (e.target.classList.contains('selector-item')) {
+                    if (e.target.classList.contains('disabled')) return;
+
+                    if (dateSelectorModal.dataset.type === 'year') {
+                        currentDate.setFullYear(parseInt(e.target.dataset.year));
+                        openMonthSelector();
+                    } else {
+                        currentDate.setMonth(parseInt(e.target.dataset.month));
+                        renderCalendar();
+                        closeDateSelector();
+                    }
+                }
+            });
+            dateSelectorModal.addEventListener('click', (e) => { if (e.target === dateSelectorModal) closeDateSelector(); });
+
+            // 혜택 모달 이벤트
+            function setBenefitsModalMode(isEdit) {
+                benefitsModalTitle.style.display = isEdit ? 'none' : 'block';
+                benefitsModalTitleInput.style.display = isEdit ? 'block' : 'none';
+                benefitsModalTextarea.readOnly = !isEdit;
+
+                editBenefitsBtn.style.display = isEdit ? 'none' : 'inline-block';
+                closeBenefitsBtn.style.display = isEdit ? 'none' : 'inline-block';
+                saveBenefitsBtn.style.display = isEdit ? 'inline-block' : 'none';
+                cancelBenefitsEditBtn.style.display = isEdit ? 'inline-block' : 'none';
+
+                if (isEdit) {
+                    benefitsModalTitleInput.value = benefitsTitle;
+                    benefitsModalTextarea.value = benefitsInfo;
+                    benefitsModalTitleInput.focus();
+                } else {
+                    benefitsModalTitle.textContent = benefitsTitle;
+                    benefitsModalTextarea.value = benefitsInfo;
+                }
+            }
+
+            benefitsBtn.addEventListener('click', () => {
+                setBenefitsModalMode(false);
+                benefitsModal.style.display = 'flex';
+            });
+            closeBenefitsBtn.addEventListener('click', () => { benefitsModal.style.display = 'none'; });
+            benefitsModal.addEventListener('click', (e) => { if (e.target === benefitsModal) { setBenefitsModalMode(false); benefitsModal.style.display = 'none'; } });
+            editBenefitsBtn.addEventListener('click', () => setBenefitsModalMode(true));
+            cancelBenefitsEditBtn.addEventListener('click', () => setBenefitsModalMode(false));
+            saveBenefitsBtn.addEventListener('click', () => {
+                saveStateForUndo();
+                benefitsTitle = benefitsModalTitleInput.value.trim();
+                benefitsInfo = benefitsModalTextarea.value;
+                saveDataToLocalStorage();
+                setBenefitsModalMode(false);
+            });
+            // 도움말 모달 이벤트
+            helpBtn.addEventListener('click', () => { helpModal.style.display = 'flex'; });
+            closeHelpBtn.addEventListener('click', () => { helpModal.style.display = 'none'; });
+            helpModal.addEventListener('click', (e) => { if (e.target === helpModal) helpModal.style.display = 'none'; });
+
+            // 필수 모달 이벤트
+            essentialBtn.addEventListener('click', () => {
+                renderEssentialList(document.getElementById('essential-todo-list'), 'todo');
+                renderEssentialList(document.getElementById('essential-husband-list'), 'husband');
+                essentialModal.style.display = 'flex';
+            });
+            closeEssentialBtn.addEventListener('click', () => { essentialModal.style.display = 'none'; });
+            essentialModal.addEventListener('click', (e) => { if (e.target === essentialModal) essentialModal.style.display = 'none'; });
+
+            // --- 모든 모달 드래그 기능 ---
+            function makeDraggable(modalId, headerSelector = 'h2') {
+                const modal = document.getElementById(modalId);
+                if (!modal) return;
+                
+                const content = modal.querySelector('.modal-content');
+                const header = content.querySelector(headerSelector);
+                
+                if (!header) return;
+
+                header.style.cursor = 'move';
+                header.style.userSelect = 'none';
+
+                let isDragging = false;
+                let currentX;
+                let currentY;
+                let initialX;
+                let initialY;
+                let xOffset = 0;
+                let yOffset = 0;
+
+                header.addEventListener('mousedown', dragStart);
+
+                function dragStart(e) {
+                    if (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+
+                    initialX = e.clientX - xOffset;
+                    initialY = e.clientY - yOffset;
+
+                    if (e.target === header || header.contains(e.target)) {
+                        isDragging = true;
+                        window.addEventListener('mousemove', drag);
+                        window.addEventListener('mouseup', dragEnd);
+                    }
+                }
+
+                function drag(e) {
+                    if (isDragging) {
+                        e.preventDefault();
+                        currentX = e.clientX - initialX;
+                        currentY = e.clientY - initialY;
+
+                        xOffset = currentX;
+                        yOffset = currentY;
+
+                        content.style.transform = `translate3d(${currentX}px, ${currentY}px, 0)`;
+                    }
+                }
+
+                function dragEnd(e) {
+                    initialX = currentX;
+                    initialY = currentY;
+                    isDragging = false;
+                    window.removeEventListener('mousemove', drag);
+                    window.removeEventListener('mouseup', dragEnd);
+                }
+            }
+
+            // 모든 모달에 드래그 적용
+            makeDraggable('event-modal');
+            makeDraggable('todo-modal');
+            makeDraggable('benefits-modal');
+            makeDraggable('essential-modal');
+            makeDraggable('help-modal');
+            makeDraggable('tab-manager-modal');
+            makeDraggable('new-tab-modal');
+            makeDraggable('date-selector-modal', '#date-selector-header');
+
+            // 필수 목록 추가 이벤트
+            addEssentialTodoBtn.addEventListener('click', () => addEssentialItem('todo', newEssentialTodoInput));
+            addEssentialHusbandBtn.addEventListener('click', () => addEssentialItem('husband', newEssentialHusbandInput));
+            newEssentialTodoInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') addEssentialTodoBtn.click(); });
+            newEssentialHusbandInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') addEssentialHusbandBtn.click(); });
+
+            function addEssentialItem(category, inputElement) {
+                const text = inputElement.value.trim();
+                if (!text) return;
+                saveStateForUndo();
+                essentialData[category].push({ text: text, completed: false, isDefault: false });
+                inputElement.value = '';
+                saveDataToLocalStorage();
+                renderEssentialList(document.getElementById(category === 'todo' ? 'essential-todo-list' : 'essential-husband-list'), category);
+            }
+
+            function deleteEssentialItem(category, index) {
+                if (confirm('삭제하시겠습니까?')) {
+                    saveStateForUndo();
+                    essentialData[category].splice(index, 1);
+                    saveDataToLocalStorage();
+                    renderEssentialList(document.getElementById(category === 'todo' ? 'essential-todo-list' : 'essential-husband-list'), category);
+                }
+            }
+
+            function renderEssentialList(container, category) {
+                container.innerHTML = '';
+                const list = essentialData[category] || [];
+
+                if (list.length === 0) {
+                    container.innerHTML = '<li style="padding:10px; text-align:center; color:#888;">항목이 없습니다.</li>';
+                    return;
+                }
+
+                list.forEach((item, index) => {
+                    const li = document.createElement('li');
+                    li.className = `todo-item ${item.completed ? 'completed' : ''}`;
+                    li.style.padding = '10px';
+                    
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.className = 'todo-checkbox';
+                    checkbox.checked = item.completed;
+                    checkbox.onclick = () => {
+                        saveStateForUndo();
+                        item.completed = checkbox.checked;
+                        saveDataToLocalStorage();
+                        li.classList.toggle('completed', item.completed);
+                    };
+
+                    const span = document.createElement('span');
+                    span.className = 'todo-text';
+                    span.textContent = item.text;
+                    
+                    li.appendChild(checkbox);
+                    li.appendChild(span);
+                    
+                    if (!item.isDefault) {
+                        const delBtn = document.createElement('button');
+                        delBtn.className = 'todo-delete-btn';
+                        delBtn.innerHTML = '&times;';
+                        delBtn.onclick = () => deleteEssentialItem(category, index);
+                        li.appendChild(delBtn);
+                    }
+                    
+                    container.appendChild(li);
+                });
+            }
+
+            // 탭 관리 기능
+            function renderTabManagerList() {
+                tabManagerList.innerHTML = '';
+                
+                const defaultTabs = [
+                    { id: 'todo-tab', name: '출산 후 해야 할 일' },
+                    { id: 'husband-tab', name: '남편이 해야 할 일' },
+                    { id: 'bag-tab', name: '출산가방 싸기' }
+                ];
+
+                // 기본 탭 렌더링
+                defaultTabs.forEach(tab => {
+                    const item = document.createElement('div');
+                    item.className = 'tab-manager-item';
+                    item.innerHTML = `
+                        <span class="tab-manager-name">${tab.name}</span>
+                        <span style="font-size: 12px; color: #999;">(기본)</span>
+                    `;
+                    tabManagerList.appendChild(item);
+                });
+
+                // 커스텀 탭 렌더링
+                customTabs.forEach(tab => {
+                    const item = document.createElement('div');
+                    item.className = 'tab-manager-item';
+                    
+                    const nameSpan = document.createElement('span');
+                    nameSpan.className = 'tab-manager-name';
+                    nameSpan.textContent = tab.name;
+                    
+                    const btnContainer = document.createElement('div');
+                    
+                    const editBtn = document.createElement('button');
+                    editBtn.className = 'tab-manager-btn';
+                    editBtn.style.color = 'var(--text-color)';
+                    editBtn.innerHTML = '✎';
+                    editBtn.title = '이름 변경';
+                    editBtn.onclick = () => {
+                        const newName = prompt('새로운 탭 이름을 입력하세요:', tab.name);
+                        if (newName && newName.trim() !== '') {
+                            tab.name = newName.trim();
+                            saveDataToLocalStorage();
+                            renderCustomTabs();
+                            renderTabManagerList();
+                        }
+                    };
+
+                    const deleteBtn = document.createElement('button');
+                    deleteBtn.className = 'tab-manager-btn';
+                    deleteBtn.style.color = 'var(--color-danger)';
+                    deleteBtn.innerHTML = '&times;';
+                    deleteBtn.title = '삭제';
+                    deleteBtn.onclick = () => {
+                        deleteCustomTab(tab.id);
+                        renderTabManagerList();
+                    };
+
+                    btnContainer.appendChild(editBtn);
+                    btnContainer.appendChild(deleteBtn);
+                    item.appendChild(nameSpan);
+                    item.appendChild(btnContainer);
+                    tabManagerList.appendChild(item);
+                });
+            }
+
+            tabManagerBtn.addEventListener('click', () => {
+                renderTabManagerList();
+                tabManagerModal.style.display = 'flex';
+            });
+
+            closeTabManagerBtn.addEventListener('click', () => {
+                tabManagerModal.style.display = 'none';
+            });
+
+            openNewTabModalBtn.addEventListener('click', () => {
+                newTabNameInput.value = '';
+                newTabQuantityInput.checked = false;
+                newTabModal.style.display = 'flex';
+                newTabNameInput.focus();
+            });
+
+            // 새 탭 모달 이벤트
+            closeNewTabBtn.addEventListener('click', () => { newTabModal.style.display = 'none'; });
+            saveNewTabBtn.addEventListener('click', () => {
+                const name = newTabNameInput.value.trim();
+                if (!name) return alert('탭 이름을 입력해주세요.');
+                
+                // 랜덤 파스텔 색상 할당
+                saveStateForUndo();
+                const randomColor = pastelColors[Math.floor(Math.random() * pastelColors.length)];
+                const id = 'custom-tab-' + Date.now();
+                customTabs.push({
+                    id: id,
+                    name: name,
+                    hasQuantity: newTabQuantityInput.checked,
+                    color: randomColor
+                });
+                saveDataToLocalStorage();
+                renderCustomTabs();
+                newTabModal.style.display = 'none';
+                if (tabManagerModal.style.display === 'flex') renderTabManagerList();
+                
+                // 새로 생성된 탭으로 전환
+                const newTabBtn = document.querySelector(`.side-tab[data-tab="${id}"]`);
+                if(newTabBtn) newTabBtn.click();
+            });
+            newTabNameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveNewTabBtn.click(); });
+
+            if (exportBtn) exportBtn.addEventListener('click', () => {
+                const dataStr = JSON.stringify({ events, memos, benefitsInfo, customTabs }, null, 2);
+                const blob = new Blob([dataStr], { type: 'application/json' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `parenting_calendar_${new Date().toISOString().slice(0,10)}.json`;
+                a.click();
+            });
+
+            if (importBtn) importBtn.addEventListener('click', () => importFileInput.click());
+            importFileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    try {
+                        const data = JSON.parse(event.target.result);
+                        events = data.events || [];
+                        memos = data.memos || {};
+                        benefitsInfo = data.benefitsInfo || benefitsInfo;
+                        customTabs = data.customTabs || [];
+                        saveDataToLocalStorage();
+                        renderCalendar();
+                        alert('데이터를 성공적으로 불러왔습니다.');
+                    } catch (err) { alert('파일 오류: ' + err.message); }
+                };
+                reader.readAsText(file);
+                importFileInput.value = '';
+            });
+
+            window.addEventListener('click', (e) => {
+                if (e.target === eventModal) closeEventModal();
+                if (e.target === todoModal) closeTodoModal();
+                if (e.target === newTabModal) newTabModal.style.display = 'none';
+                if (e.target === tabManagerModal) tabManagerModal.style.display = 'none';
+                if (!contextMenu.contains(e.target) && !e.target.closest('.event')) closeContextMenu();
+            });
+
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'Delete') {
+                    if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
+                    
+                    // 수량 위에 커서가 있을 때 수량 삭제
+                    const hoveredQuantity = document.querySelector('.todo-quantity:hover');
+                    if (hoveredQuantity) {
+                        const li = hoveredQuantity.closest('.todo-item');
+                        if (li && li.dataset.id) {
+                            const task = events.find(ev => ev.id === li.dataset.id);
+                            if (task && task.quantity) {
+                                if(confirm('수량을 삭제하시겠습니까?')) {
+                                    saveStateForUndo();
+                                    delete task.quantity;
+                                    saveDataToLocalStorage();
+                                    renderCalendar();
+                                }
+                            }
+                        }
+                        return;
+                    }
+
+                    // 날짜 위에 커서가 있을 때 날짜 삭제
+                    const hoveredDate = document.querySelector('.todo-date:hover');
+                    if (hoveredDate) {
+                        const li = hoveredDate.closest('.todo-item');
+                        if (li && li.dataset.id) {
+                            const task = events.find(ev => ev.id === li.dataset.id);
+                            if (task && task.startDate) {
+                                if(confirm('날짜를 삭제하시겠습니까?')) {
+                                    saveStateForUndo();
+                                    task.startDate = '';
+                                    task.endDate = '';
+                                    saveDataToLocalStorage();
+                                    renderCalendar();
+                                }
+                            }
+                        }
+                        return;
+                    }
+
+                    const hoveredItem = document.querySelector('.todo-item:hover');
+                    if (hoveredItem && hoveredItem.dataset.id) {
+                        if(confirm('이 할 일을 삭제하시겠습니까?')) {
+                            saveStateForUndo();
+                            events = events.filter(ev => ev.id !== hoveredItem.dataset.id);
+                            saveDataToLocalStorage();
+                            renderCalendar();
+                        }
+                    }
+                }
+            });
+
+            // --- 초기화 ---
+            initMonthTabs();
+            loadDataFromLocalStorage();
+            renderCalendar();
+            updateUndoButtonState();
+        });
+    </script>
+</body>
+</html>
